@@ -2,6 +2,11 @@
 
 All notable changes to this project will be documented in this file.
 
+## [Unreleased]
+
+### Dependencies
+- Re-pinned third-party packages: `AngleSharp` 1.10.5 -> 1.11.0, `ReverseMarkdown` 6.3.0 -> 6.3.1.
+
 ## [0.30.0] - 2026-11-23
 
 ### Fixed
