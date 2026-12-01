@@ -2,11 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
-## [Unreleased]
+## [0.31.0] - 2026-12-02
 
 ### Dependencies
 - Re-pinned third-party packages: `AngleSharp` 1.10.5 -> 1.11.0, `ReverseMarkdown` 6.3.0 -> 6.3.1.
 - **Breaking: the `Microsoft.Extensions.*` 11 line.** Re-pinned `Microsoft.Extensions.Caching.Abstractions` 10.0.14 -> 11.0.0, `Microsoft.Extensions.Caching.Memory` 10.0.14 -> 11.0.0, `Microsoft.Extensions.Configuration` 10.0.14 -> 11.0.0, `Microsoft.Extensions.Configuration.Abstractions` 10.0.14 -> 11.0.0, `Microsoft.Extensions.Configuration.Binder` 10.0.14 -> 11.0.0, `Microsoft.Extensions.DependencyInjection` 10.0.14 -> 11.0.0, `Microsoft.Extensions.DependencyInjection.Abstractions` 10.0.14 -> 11.0.0, `Microsoft.Extensions.Http` 10.0.14 -> 11.0.0, `Microsoft.Extensions.Logging` 10.0.14 -> 11.0.0, `Microsoft.Extensions.Logging.Abstractions` 10.0.14 -> 11.0.0. The packages keep their `net10.0` target; on a .NET 10 runtime an app now loads the 11.0 builds of `System.Text.Json`, `System.Diagnostics.DiagnosticSource` and the other packages these depend on, app-local over the runtime's own. Migration: a consumer that pins any of these at 10.x directly gets NU1605 on restore - move those pins to 11.0.0 in the same change.
+- Re-pinned sibling package(s) `FluxCurator` 0.20.0 -> 0.21.0, `FluxCurator.Core` 0.20.0 -> 0.21.0.
 
 ## [0.30.0] - 2026-11-23
 
