@@ -2,6 +2,11 @@
 
 All notable changes to this project will be documented in this file.
 
+## [Unreleased]
+
+### Dependencies
+- Re-pinned third-party packages: `Microsoft.Extensions.Caching.Abstractions` 11.0.0 -> 11.0.1, `Microsoft.Extensions.Caching.Memory` 11.0.0 -> 11.0.1, `Microsoft.Extensions.Configuration` 11.0.0 -> 11.0.1, `Microsoft.Extensions.Configuration.Abstractions` 11.0.0 -> 11.0.1, `Microsoft.Extensions.Configuration.Binder` 11.0.0 -> 11.0.1, `Microsoft.Extensions.DependencyInjection` 11.0.0 -> 11.0.1, `Microsoft.Extensions.DependencyInjection.Abstractions` 11.0.0 -> 11.0.1, `Microsoft.Extensions.Http` 11.0.0 -> 11.0.1, `Microsoft.Extensions.Logging` 11.0.0 -> 11.0.1, `Microsoft.Extensions.Logging.Abstractions` 11.0.0 -> 11.0.1, `YamlDotNet` 18.1.0 -> 18.1.1.
+
 ## [0.31.0] - 2026-12-02
 
 ### Dependencies
