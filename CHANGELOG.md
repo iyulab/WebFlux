@@ -4,6 +4,34 @@ All notable changes to this project will be documented in this file.
 
 ## [Unreleased]
 
+### Added
+- **An extracted page cut by `ExtractOptions.MaxTextLength` now says so, and can be read on.** `ExtractedContent` carries
+  `TotalLength`, `Truncated` and `NextOffset`; pass `NextOffset` as the new `ExtractOptions.Offset` to get the next window.
+  Windows join back into the whole `MainContent` and never split a surrogate pair. Before, the text was cut with no mark,
+  so a reader took the first part for the whole page.
+- **`ExtractedContent.FinalUrl`** names the URL the content came from after redirects. **`ExtractOptions.CrossHostRedirect`**
+  (`CrossHostRedirectPolicy.Follow` by default, or `Report`): with `Report`, a page reached on a different host is not
+  extracted; the call throws `WebExtractionException` with the new `ExtractErrorCodes.RedirectedToOtherHost` and the new
+  `WebExtractionException.FinalUrl`.
+
+### Fixed
+- **A cached extraction no longer answers a later call with an earlier call's cut or dropped fields.** The cache key was
+  the URL and format only, and the cached object was the shaped result: a call with a small `MaxTextLength`, or with
+  `IncludeImages` / `IncludeMetadata` off, made every later call within the cache lifetime get that short text or those
+  empty fields, and a dynamically rendered page and a static one shared an entry. The cache now holds the whole page per
+  format and rendering mode, and each call shapes its own copy.
+
+### Changed
+- **`EvaluateQuality` judges the whole page, not the `MaxTextLength` window.** A cut result used to be scored on the cut
+  text; the score now describes the page and is the same for every window.
+- **Breaking**: **`ExtractOptions.RemoveBoilerplate = false` now has an effect.** Nothing read it before, so every call
+  got the text-density-filtered page whatever it was set to. False now makes `MainContent` and `Text` the cleaned page
+  before that filter (the `RawMarkdown` text; page-level navigation, headers and footers are still removed by the HTML
+  cleaner), which is longer. Migration: a caller that set `false` and wants the old text sets `true` (the default).
+- **Breaking**: `ExtractOptions.MaxTextLength` below 1 and a negative `Offset` are rejected with `ArgumentException`
+  before any request. Before, `0` returned empty content and a negative value failed as `ExtractErrorCodes.Unknown`.
+  Migration: leave `MaxTextLength` null for no limit.
+
 ### Dependencies
 - Re-pinned third-party packages: `Microsoft.Extensions.Caching.Abstractions` 11.0.0 -> 11.0.1, `Microsoft.Extensions.Caching.Memory` 11.0.0 -> 11.0.1, `Microsoft.Extensions.Configuration` 11.0.0 -> 11.0.1, `Microsoft.Extensions.Configuration.Abstractions` 11.0.0 -> 11.0.1, `Microsoft.Extensions.Configuration.Binder` 11.0.0 -> 11.0.1, `Microsoft.Extensions.DependencyInjection` 11.0.0 -> 11.0.1, `Microsoft.Extensions.DependencyInjection.Abstractions` 11.0.0 -> 11.0.1, `Microsoft.Extensions.Http` 11.0.0 -> 11.0.1, `Microsoft.Extensions.Logging` 11.0.0 -> 11.0.1, `Microsoft.Extensions.Logging.Abstractions` 11.0.0 -> 11.0.1, `YamlDotNet` 18.1.0 -> 18.1.1.
 

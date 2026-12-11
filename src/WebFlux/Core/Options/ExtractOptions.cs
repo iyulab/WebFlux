@@ -79,7 +79,12 @@ public class ExtractOptions : IValidatable
     public OutputFormat Format { get; set; } = OutputFormat.Markdown;
 
     /// <summary>
-    /// Boilerplate(헤더, 푸터, 네비게이션 등) 제거 여부
+    /// Whether <see cref="Core.Models.ExtractedContent.MainContent"/> is the text-density-filtered page (default true: the
+    /// densest content region, like <see cref="Core.Models.ExtractedContent.FitMarkdown"/>). False makes
+    /// <see cref="Core.Models.ExtractedContent.MainContent"/> and <see cref="Core.Models.ExtractedContent.Text"/> the cleaned
+    /// page before that filter (<see cref="Core.Models.ExtractedContent.RawMarkdown"/>); headings and image URLs still come
+    /// from the filtered page: page-level navigation, headers, footers,
+    /// ads and hidden elements are still removed by the HTML cleaner; for the untouched page use <see cref="OutputFormat.Html"/>.
     /// </summary>
     public bool RemoveBoilerplate { get; set; } = true;
 
@@ -98,6 +103,22 @@ public class ExtractOptions : IValidatable
     /// LLM 토큰 최적화를 위해 설정
     /// </summary>
     public int? MaxTextLength { get; set; }
+
+    /// <summary>
+    /// Where in <see cref="ExtractedContent.MainContent"/> the returned window starts (default 0). With
+    /// <see cref="MaxTextLength"/> the result holds the characters [Offset, Offset + MaxTextLength); pass the previous
+    /// result's <see cref="ExtractedContent.NextOffset"/> to read on. Must not be negative.
+    /// </summary>
+    public int Offset { get; set; }
+
+    /// <summary>
+    /// What to do when the request is redirected to a different host. <see cref="CrossHostRedirectPolicy.Follow"/>
+    /// (default) extracts the final page and names it in <see cref="ExtractedContent.FinalUrl"/>;
+    /// <see cref="CrossHostRedirectPolicy.Report"/> does not extract it and throws a <see cref="Core.Models.WebExtractionException"/>
+    /// with <see cref="Core.Models.ExtractErrorCodes.RedirectedToOtherHost"/> and the final URL, so the caller decides
+    /// whether to read that host. The redirect itself is still followed by the HTTP client; only the content is withheld.
+    /// </summary>
+    public CrossHostRedirectPolicy CrossHostRedirect { get; set; } = CrossHostRedirectPolicy.Follow;
 
     #endregion
 
@@ -191,12 +212,30 @@ public class ExtractOptions : IValidatable
         if (DomainMinIntervalMs < 0)
             errors.Add("DomainMinIntervalMs must be greater than or equal to 0");
 
+        if (MaxTextLength is < 1)
+            errors.Add("MaxTextLength must be greater than 0 when set");
+
+        if (Offset < 0)
+            errors.Add("Offset must be greater than or equal to 0");
+
         return new ValidationResult
         {
             IsValid = errors.Count == 0,
             Errors = errors
         };
     }
+}
+
+/// <summary>
+/// What an extraction does when the request ends on a different host than the one asked for.
+/// </summary>
+public enum CrossHostRedirectPolicy
+{
+    /// <summary>Extract the page the redirect ended on; <see cref="Core.Models.ExtractedContent.FinalUrl"/> names it.</summary>
+    Follow,
+
+    /// <summary>Do not extract it: throw <see cref="Core.Models.ExtractErrorCodes.RedirectedToOtherHost"/> with the final URL.</summary>
+    Report
 }
 
 /// <summary>

@@ -32,4 +32,8 @@ public sealed class WebExtractionException : Exception
 
     /// <summary>HTTP 응답 상태 코드(해당할 때).</summary>
     public int? HttpStatusCode { get; }
+
+    /// <summary>The URL the request ended on, when it differs from <see cref="Url"/> and matters to the failure
+    /// (<see cref="ExtractErrorCodes.RedirectedToOtherHost"/>).</summary>
+    public string? FinalUrl { get; init; }
 }

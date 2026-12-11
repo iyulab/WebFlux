@@ -244,6 +244,12 @@ public static class ExtractErrorCodes
     /// <summary>robots.txt가 이 URL의 수집을 금지함 (요청 실패가 아니라 정책 판정)</summary>
     public const string DisallowedByRobotsTxt = "DisallowedByRobotsTxt";
 
+    /// <summary>
+    /// The request ended on a different host and <see cref="Options.ExtractOptions.CrossHostRedirect"/> is
+    /// <see cref="Options.CrossHostRedirectPolicy.Report"/>; <see cref="WebExtractionException.FinalUrl"/> names where it went.
+    /// </summary>
+    public const string RedirectedToOtherHost = "RedirectedToOtherHost";
+
     /// <summary>알 수 없는 오류</summary>
     public const string Unknown = "Unknown";
 

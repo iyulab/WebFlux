@@ -132,6 +132,31 @@ public class ExtractedContent
         !string.IsNullOrWhiteSpace(Text) ? Text : null;
 
     public bool FromCache { get; set; }
+
+    /// <summary>
+    /// The URL the content came from after redirects; equal to the requested URL when there was none.
+    /// </summary>
+    public string FinalUrl { get; set; } = string.Empty;
+
+    /// <summary>
+    /// Length of the whole <see cref="MainContent"/> before <see cref="Options.ExtractOptions.Offset"/> and
+    /// <see cref="Options.ExtractOptions.MaxTextLength"/> chose the returned window.
+    /// </summary>
+    public int TotalLength { get; set; }
+
+    /// <summary>
+    /// True when <see cref="MainContent"/> is not the whole text: a window cut by <see cref="Options.ExtractOptions.Offset"/>
+    /// or <see cref="Options.ExtractOptions.MaxTextLength"/>. Only <see cref="MainContent"/> is windowed;
+    /// <see cref="Text"/>, <see cref="RawMarkdown"/> and <see cref="FitMarkdown"/> stay whole.
+    /// </summary>
+    public bool Truncated { get; set; }
+
+    /// <summary>
+    /// The <see cref="Options.ExtractOptions.Offset"/> that reads the text after this window; null when nothing follows.
+    /// </summary>
+    public int? NextOffset { get; set; }
+
+    internal ExtractedContent ShallowCopy() => (ExtractedContent)MemberwiseClone();
 }
 
 /// <summary>

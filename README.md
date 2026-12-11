@@ -81,6 +81,14 @@ await foreach (var chunk in processor.ProcessWebsiteAsync("https://example.com",
   arrives as `CrawlResult.TimedOut` / `ExtractErrorCodes.Timeout` after about the time you asked for,
   from `CrawlAsync`, `CrawlWebsiteAsync` and `CrawlSitemapAsync` alike. A non-positive value is not
   "no timeout": the call throws `ArgumentException` naming the option before any request is made.
+- **Reading a page in windows** (extract API) — `ExtractOptions.MaxTextLength` bounds `ExtractedContent.MainContent`, and the
+  result always says whether it was cut: `TotalLength`, `Truncated` and `NextOffset`. Pass `NextOffset` as
+  `ExtractOptions.Offset` to read on; the windows join back into the whole text (a surrogate pair is never split). The
+  cache holds the whole page, so reading on costs no new request. `Text`, `RawMarkdown` and `FitMarkdown` stay whole.
+- **Redirects** (extract API) — `ExtractedContent.FinalUrl` names the URL the content came from. With
+  `ExtractOptions.CrossHostRedirect = CrossHostRedirectPolicy.Report` a redirect to a different host is not extracted:
+  the call throws `WebExtractionException` with `ExtractErrorCodes.RedirectedToOtherHost` and `FinalUrl`, and you decide
+  whether to read that host. The default (`Follow`) extracts it.
 - **Retries** — `MaxRetries` (on `CrawlOptions` for a crawl, on `ExtractOptions` for a single URL)
   counts attempts once, never nested. Transport errors, 408, 429 and 5xx are retried with backoff;
   a 404/403/410, a robots.txt refusal and a timeout are final.

@@ -973,18 +973,27 @@ public partial class WebContentProcessor : IWebContentProcessor, IContentExtract
                 throw new WebExtractionException(url, ExtractErrorCodes.InvalidUrl, "Invalid URL format");
             }
 
-            // 캐시 확인 (UseCache && !ForceRefresh)
+            // The cache holds the whole page as extracted (before the per-call window, image and metadata choices), keyed
+            // by what changes that page: format, rendering and the boilerplate filter. Each call shapes its own copy, so one caller's window or
+            // dropped fields never reach the next caller.
             var cacheService = _serviceFactory.TryCreateCacheService();
+            var cacheKey = $"extract:{url}:{options.Format}:{(options.UseDynamicRendering ? "dynamic" : "static")}:{(options.RemoveBoilerplate ? "fit" : "raw")}";
             if (options.UseCache && !options.ForceRefresh && cacheService != null)
             {
-                var cacheKey = $"extract:{url}:{options.Format}";
                 var cached = await cacheService.GetAsync<ExtractedContent>(cacheKey, cancellationToken).ConfigureAwait(false);
 
                 if (cached != null)
                 {
                     LogCacheHit(_logger, url);
-                    cached.FromCache = true;
-                    return cached;
+                    ThrowIfRedirectedToOtherHost(url, cached.FinalUrl, options);
+                    if (options.EvaluateQuality && cached.Quality == null)
+                    {
+                        await EvaluateQualityAsync(cached, cached.OriginalHtml ?? string.Empty, cancellationToken).ConfigureAwait(false);
+                    }
+
+                    var fromCache = ShapeForCall(cached, options);
+                    fromCache.FromCache = true;
+                    return fromCache;
                 }
             }
 
@@ -1080,6 +1089,9 @@ public partial class WebContentProcessor : IWebContentProcessor, IContentExtract
                     crawlResult?.StatusCode);
             }
 
+            var finalUrl = string.IsNullOrEmpty(crawlResult.FinalUrl) ? url : crawlResult.FinalUrl;
+            ThrowIfRedirectedToOtherHost(url, finalUrl, options);
+
             if (string.IsNullOrWhiteSpace(crawlResult.Content))
             {
                 throw new WebExtractionException(url, ExtractErrorCodes.EmptyContent, "Empty content received", crawlResult.StatusCode);
@@ -1093,54 +1105,30 @@ public partial class WebContentProcessor : IWebContentProcessor, IContentExtract
                 crawlResult.ContentType ?? "text/html",
                 cancellationToken).ConfigureAwait(false);
 
+            // The extractor's MainContent is the text-density-filtered page (FitMarkdown) when it has one. With the filter
+            // turned off the caller gets the cleaned page before that filter (RawMarkdown).
+            if (!options.RemoveBoilerplate && !string.IsNullOrWhiteSpace(extracted.RawMarkdown))
+            {
+                extracted.MainContent = extracted.RawMarkdown.Trim();
+                extracted.Text = extracted.MainContent;
+                extracted.CharacterCount = extracted.MainContent.Length;
+            }
+
             // 포맷 변환
             extracted = ApplyOutputFormat(extracted, options.Format, crawlResult.Content);
 
-            // 텍스트 길이 제한 적용
-            if (options.MaxTextLength.HasValue && extracted.MainContent?.Length > options.MaxTextLength.Value)
-            {
-                extracted.MainContent = extracted.MainContent.Substring(0, options.MaxTextLength.Value);
-            }
-
-            // 품질 평가 (옵션이 활성화된 경우)
+            // Quality is a property of the page, so it is judged on the whole text, before any window.
             if (options.EvaluateQuality)
             {
-                var qualityEvaluator = _serviceFactory.TryCreateContentQualityEvaluator();
-                if (qualityEvaluator != null)
-                {
-                    extracted.Quality = await qualityEvaluator.EvaluateAsync(
-                        extracted,
-                        crawlResult.Content,
-                        cancellationToken).ConfigureAwait(false);
-                }
+                await EvaluateQualityAsync(extracted, crawlResult.Content, cancellationToken).ConfigureAwait(false);
             }
 
-            // Boilerplate 제거 적용
-            if (options.RemoveBoilerplate)
-            {
-                // 이미 추출기에서 MainContent로 본문 추출됨
-                // 추가 클리닝이 필요한 경우 여기서 처리
-            }
-
-            // 이미지/링크 포함 여부 처리
-            if (!options.IncludeImages)
-            {
-                extracted.ImageUrls = new List<string>();
-            }
-
-            // 메타데이터 포함 여부 처리
-            if (!options.IncludeMetadata)
-            {
-                extracted.Metadata = null;
-            }
-
-            extracted.ProcessingTimeMs = (int)sw.ElapsedMilliseconds;
+            extracted.FinalUrl = finalUrl;
             extracted.OriginalHtml = crawlResult.Content;
+            extracted.ProcessingTimeMs = (int)sw.ElapsedMilliseconds;
 
-            // 캐시 저장
             if (options.UseCache && cacheService != null)
             {
-                var cacheKey = $"extract:{url}:{options.Format}";
                 await cacheService.SetAsync(
                     cacheKey,
                     extracted,
@@ -1148,9 +1136,11 @@ public partial class WebContentProcessor : IWebContentProcessor, IContentExtract
                     cancellationToken).ConfigureAwait(false);
             }
 
-            LogExtractedContentFromUrl(_logger, url, extracted.MainContent?.Length ?? 0, sw.ElapsedMilliseconds);
+            var result = ShapeForCall(extracted, options);
 
-            return extracted;
+            LogExtractedContentFromUrl(_logger, url, result.MainContent?.Length ?? 0, sw.ElapsedMilliseconds);
+
+            return result;
         }
         catch (OperationCanceledException) when (!cancellationToken.IsCancellationRequested)
         {
@@ -1386,6 +1376,67 @@ public partial class WebContentProcessor : IWebContentProcessor, IContentExtract
     /// <summary>
     /// 출력 포맷을 적용합니다
     /// </summary>
+    private async Task EvaluateQualityAsync(ExtractedContent extracted, string originalHtml, CancellationToken cancellationToken)
+    {
+        var qualityEvaluator = _serviceFactory.TryCreateContentQualityEvaluator();
+        if (qualityEvaluator != null)
+        {
+            extracted.Quality = await qualityEvaluator.EvaluateAsync(extracted, originalHtml, cancellationToken).ConfigureAwait(false);
+        }
+    }
+
+    private static void ThrowIfRedirectedToOtherHost(string requestedUrl, string? finalUrl, ExtractOptions options)
+    {
+        if (options.CrossHostRedirect != CrossHostRedirectPolicy.Report || string.IsNullOrEmpty(finalUrl))
+            return;
+
+        if (Uri.TryCreate(requestedUrl, UriKind.Absolute, out var requested)
+            && Uri.TryCreate(finalUrl, UriKind.Absolute, out var final)
+            && !string.Equals(requested.IdnHost, final.IdnHost, StringComparison.OrdinalIgnoreCase))
+        {
+            throw new WebExtractionException(
+                requestedUrl,
+                ExtractErrorCodes.RedirectedToOtherHost,
+                $"The request was redirected to another host: {final.IdnHost}")
+            {
+                FinalUrl = finalUrl
+            };
+        }
+    }
+
+    /// <summary>
+    /// A copy of the whole extracted page with this call's choices applied: the <see cref="ExtractOptions.Offset"/> /
+    /// <see cref="ExtractOptions.MaxTextLength"/> window over <see cref="ExtractedContent.MainContent"/> (reported through
+    /// <see cref="ExtractedContent.TotalLength"/>, <see cref="ExtractedContent.Truncated"/> and
+    /// <see cref="ExtractedContent.NextOffset"/>), and the image and metadata switches. The input is not changed.
+    /// </summary>
+    private static ExtractedContent ShapeForCall(ExtractedContent whole, ExtractOptions options)
+    {
+        var shaped = whole.ShallowCopy();
+        var text = whole.MainContent ?? string.Empty;
+        var total = text.Length;
+
+        var start = Math.Min(options.Offset, total);
+        var end = options.MaxTextLength is { } max ? (int)Math.Min((long)start + max, total) : total;
+        // Never end a window between the two halves of a surrogate pair: the next window starts on the pair instead,
+        // unless the pair is all the window holds (a one-character window), which then carries the whole pair.
+        if (end > start && end < total && char.IsHighSurrogate(text[end - 1]))
+            end = end - 1 > start ? end - 1 : end + 1;
+
+        shaped.MainContent = start == 0 && end == total ? text : text[start..end];
+        shaped.TotalLength = total;
+        shaped.Truncated = start > 0 || end < total;
+        shaped.NextOffset = end < total ? end : null;
+
+        if (!options.IncludeImages)
+            shaped.ImageUrls = new List<string>();
+
+        if (!options.IncludeMetadata)
+            shaped.Metadata = null;
+
+        return shaped;
+    }
+
     private static ExtractedContent ApplyOutputFormat(ExtractedContent content, OutputFormat format, string originalHtml)
     {
         switch (format)
