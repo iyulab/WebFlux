@@ -380,7 +380,7 @@ Metadata JSON:";
 
             // AI 전용 필드 설정
             var topics = GetJsonStringArray(root, "topics");
-            if (topics.Any())
+            if (topics.Count > 0)
             {
                 metadata.SchemaSpecificData["topics"] = topics;
                 metadata.FieldSources["topics"] = MetadataSource.AI;

@@ -773,7 +773,7 @@ public class MarkdownStructureAnalyzer : IMarkdownStructureAnalyzer
 
     private static double ValidateHeadingStructure(IReadOnlyList<MarkdownHeading> headings)
     {
-        if (!headings.Any()) return 0.0;
+        if (headings.Count == 0) return 0.0;
 
         var score = 1.0;
         var levels = headings.Select(h => h.Level).ToArray();
@@ -818,7 +818,7 @@ public class MarkdownStructureAnalyzer : IMarkdownStructureAnalyzer
 
     private static double ValidateLinks(IReadOnlyList<MarkdownLink> links)
     {
-        if (!links.Any()) return 1.0;
+        if (links.Count == 0) return 1.0;
 
         var validLinks = links.Count(l => !string.IsNullOrEmpty(l.Url) && Uri.IsWellFormedUriString(l.Url, UriKind.RelativeOrAbsolute));
         return (double)validLinks / links.Count;
@@ -826,7 +826,7 @@ public class MarkdownStructureAnalyzer : IMarkdownStructureAnalyzer
 
     private static double ValidateCodeBlocks(IReadOnlyList<MarkdownCodeBlock> codeBlocks)
     {
-        if (!codeBlocks.Any()) return 1.0;
+        if (codeBlocks.Count == 0) return 1.0;
 
         var validBlocks = codeBlocks.Count(c => !string.IsNullOrEmpty(c.Code));
         return (double)validBlocks / codeBlocks.Count;
@@ -834,23 +834,23 @@ public class MarkdownStructureAnalyzer : IMarkdownStructureAnalyzer
 
     private static double ValidateTables(IReadOnlyList<MarkdownTable> tables)
     {
-        if (!tables.Any()) return 1.0;
+        if (tables.Count == 0) return 1.0;
 
-        var validTables = tables.Count(t => t.Headers.Any() && t.Rows.Any());
+        var validTables = tables.Count(t => t.Headers.Count > 0 && t.Rows.Count > 0);
         return (double)validTables / tables.Count;
     }
 
     private static double ValidateLists(IReadOnlyList<MarkdownList> lists)
     {
-        if (!lists.Any()) return 1.0;
+        if (lists.Count == 0) return 1.0;
 
-        var validLists = lists.Count(l => l.Items.Any());
+        var validLists = lists.Count(l => l.Items.Count > 0);
         return (double)validLists / lists.Count;
     }
 
     private static double ValidateImages(IReadOnlyList<MarkdownImage> images)
     {
-        if (!images.Any()) return 1.0;
+        if (images.Count == 0) return 1.0;
 
         var validImages = images.Count(i => !string.IsNullOrEmpty(i.Url) && !string.IsNullOrEmpty(i.AltText));
         return (double)validImages / images.Count;
@@ -954,7 +954,7 @@ public class MarkdownStructureAnalyzer : IMarkdownStructureAnalyzer
         var score = 1.0;
 
         // 헤딩 구조 검사
-        if (!structureInfo.Headings.Any())
+        if (structureInfo.Headings.Count == 0)
         {
             issues.Add(new QualityIssue
             {

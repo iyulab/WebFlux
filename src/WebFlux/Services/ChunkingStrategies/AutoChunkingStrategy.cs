@@ -272,7 +272,7 @@ public partial class AutoChunkingStrategy : BaseChunkingStrategy
     private static async Task<double> EvaluateChunkQuality(IReadOnlyList<WebContentChunk> chunks,
         ContentAnalysisMetadata analysis, CancellationToken cancellationToken)
     {
-        if (!chunks.Any()) return 0.0;
+        if (chunks.Count == 0) return 0.0;
 
         var qualityScore = 0.0;
         var totalWeight = 0.0;

@@ -80,6 +80,7 @@ jobs:
         uses: actions/setup-dotnet@v5
         with:
           dotnet-version: ${{ env.DOTNET_VERSION }}
+          global-json-file: global.json
 
       - name: 📦 Restore Dependencies
         run: dotnet restore WebFlux.slnx
@@ -114,6 +115,7 @@ jobs:
         uses: actions/setup-dotnet@v5
         with:
           dotnet-version: ${{ env.DOTNET_VERSION }}
+          global-json-file: global.json
 
       - name: 📦 Restore Dependencies
         run: dotnet restore WebFlux.slnx

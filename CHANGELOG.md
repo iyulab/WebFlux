@@ -22,6 +22,7 @@ All notable changes to this project will be documented in this file.
   format and rendering mode, and each call shapes its own copy.
 
 ### Changed
+- **Built with the .NET 11 SDK; the packages still target `net10.0`.** The rewrites its analyzers asked for change no behaviour: count and length checks instead of `Any()` on collections.
 - **`EvaluateQuality` judges the whole page, not the `MaxTextLength` window.** A cut result used to be scored on the cut
   text; the score now describes the page and is the same for every window.
 - **Breaking**: **`ExtractOptions.RemoveBoilerplate = false` now has an effect.** Nothing read it before, so every call

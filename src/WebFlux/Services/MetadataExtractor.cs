@@ -981,7 +981,7 @@ public class MetadataExtractor : IMetadataExtractor
 
         if (!string.IsNullOrEmpty(basic.Title)) score += 0.3;
         if (!string.IsNullOrEmpty(basic.Description)) score += 0.3;
-        if (basic.Keywords.Any()) score += 0.1;
+        if (basic.Keywords.Count > 0) score += 0.1;
         if (!string.IsNullOrEmpty(basic.Author)) score += 0.1;
         if (!string.IsNullOrEmpty(basic.Language)) score += 0.1;
         if (!string.IsNullOrEmpty(basic.CanonicalUrl)) score += 0.1;
@@ -1022,8 +1022,8 @@ public class MetadataExtractor : IMetadataExtractor
         if (schema.Organization != null) score += 0.2;
         if (schema.Article != null) score += 0.2;
         if (schema.Person != null) score += 0.1;
-        if (schema.Breadcrumbs.Any()) score += 0.1;
-        if (schema.RawJsonLd.Any()) score += 0.1;
+        if (schema.Breadcrumbs.Count > 0) score += 0.1;
+        if (schema.RawJsonLd.Count > 0) score += 0.1;
 
         return Math.Min(score, 1.0);
     }
@@ -1032,7 +1032,7 @@ public class MetadataExtractor : IMetadataExtractor
     {
         var score = 0.0;
 
-        if (structure.Headings.Any()) score += 0.3;
+        if (structure.Headings.Count > 0) score += 0.3;
         if (structure.ComplexityScore > 0.3) score += 0.3;
         if (structure.EstimatedReadingTimeMinutes > 0) score += 0.2;
         if (structure.LinkCount > 0) score += 0.2;
