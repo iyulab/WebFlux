@@ -2,7 +2,7 @@
 
 All notable changes to this project will be documented in this file.
 
-## [Unreleased]
+## [0.32.0] - 2026-12-15
 
 ### Added
 - **An extracted page cut by `ExtractOptions.MaxTextLength` now says so, and can be read on.** `ExtractedContent` carries
