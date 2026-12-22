@@ -2,6 +2,11 @@
 
 All notable changes to this project will be documented in this file.
 
+## [Unreleased]
+
+### Dependencies
+- **Security: `YamlDotNet` 18.1.1 -> 18.1.2.** A short YAML document could end the process with a stack overflow that no `catch` can stop (GHSA-r5w3-c3gf-w53h).
+
 ## [0.32.0] - 2026-12-15
 
 ### Added
