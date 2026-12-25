@@ -2,6 +2,11 @@
 
 All notable changes to this project will be documented in this file.
 
+## [Unreleased]
+
+### Fixed
+- **A `robots.txt` group headed `User-agent: Foo Bar` or `User-agent: Foo/1.0` applies to the crawler `Foo`.** The line was kept whole, so the group was never found and its rules were ignored. `RobotsTxtInfo.Rules` is keyed by the product token.
+
 ## [0.32.1] - 2026-12-22
 
 ### Dependencies

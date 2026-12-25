@@ -111,7 +111,7 @@ public static class RobotsTxt
                     // A user-agent line after this group's rules starts a new group; one that
                     // follows another user-agent line joins the same group.
                     if (groupHasRules) FlushGroup();
-                    if (value.Length > 0) groupAgents.Add(value);
+                    if (value.Length > 0) groupAgents.Add(GroupToken(value));
                     break;
 
                 case "allow":
@@ -176,6 +176,19 @@ public static class RobotsTxt
             length++;
 
         return length == 0 ? "*" : text[..length].ToString();
+    }
+
+    /// <summary>
+    /// The product token a <c>User-agent</c> line names. Crawlers look their group up by token, so <c>Foo Bar</c> or
+    /// <c>Foo/1.0</c> kept whole would be a group nobody finds. A value that has no token stays as it is written: it must
+    /// not become the <c>*</c> group.
+    /// </summary>
+    private static string GroupToken(string value)
+    {
+        if (value[0] == '*' && (value.Length == 1 || char.IsWhiteSpace(value[1]))) return "*";
+
+        var token = ProductToken(value);
+        return token == "*" ? value : token;
     }
 
     /// <summary>

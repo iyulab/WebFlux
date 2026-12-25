@@ -291,4 +291,17 @@ public class RobotsTxtTests
         info.Sitemaps.Should().ContainSingle().Which.Should().Be("https://example.com/sitemap.xml");
         info.Rules["*"].CrawlDelay.Should().Be(7);
     }
+
+    [Theory]
+    [InlineData("Foo Bar", "Foo", false)]
+    [InlineData("Foo/1.0", "Foo/2.1 (+https://example.com)", false)]
+    [InlineData("Foo Bar", "Bar", true)]
+    [InlineData("* everyone", "Foo", false)]
+    [InlineData("360Spider", "Foo", true)]   // no token: a name nobody asks for, not the * group
+    public void User_agent_line_names_its_product_token(string line, string agent, bool allowed)
+    {
+        var robots = RobotsTxt.Parse($"User-agent: {line}\nDisallow: /x");
+
+        Assert.Equal(allowed, RobotsTxt.IsAllowed(robots, "https://example.com/x", agent));
+    }
 }
