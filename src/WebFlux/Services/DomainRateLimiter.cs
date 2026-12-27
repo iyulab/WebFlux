@@ -1,6 +1,8 @@
 using System.Collections.Concurrent;
+using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 using WebFlux.Core.Interfaces;
+using WebFlux.Core.Utilities;
 
 namespace WebFlux.Services;
 
@@ -13,6 +15,7 @@ public partial class DomainRateLimiter : IDomainRateLimiter, IDisposable
     private readonly ILogger<DomainRateLimiter> _logger;
     private readonly ConcurrentDictionary<string, DomainState> _domainStates = new();
     private readonly TimeSpan _defaultMinInterval;
+    private readonly IHttpClientFactory? _httpClientFactory;
     private long _totalRequests;
     private long _totalWaitTimeMs;
     private bool _disposed;
@@ -31,6 +34,14 @@ public partial class DomainRateLimiter : IDomainRateLimiter, IDisposable
     {
         _logger = logger ?? throw new ArgumentNullException(nameof(logger));
         _defaultMinInterval = defaultMinInterval;
+    }
+
+    /// <summary>Reads robots.txt through the HTTP client WebFlux registers, within its limits.</summary>
+    [ActivatorUtilitiesConstructor]
+    public DomainRateLimiter(ILogger<DomainRateLimiter> logger, IHttpClientFactory httpClientFactory)
+        : this(logger, DefaultMinInterval)
+    {
+        _httpClientFactory = httpClientFactory ?? throw new ArgumentNullException(nameof(httpClientFactory));
     }
 
     /// <inheritdoc />
@@ -126,7 +137,10 @@ public partial class DomainRateLimiter : IDomainRateLimiter, IDisposable
             // 이 구현은 ICrawler가 제공하는 GetRobotsTxtAsync를 사용할 수 있으나,
             // 의존성 순환을 피하기 위해 간단한 HTTP 요청으로 구현
 
-            using var httpClient = new HttpClient { Timeout = TimeSpan.FromSeconds(10) };
+            using var httpClient = _httpClientFactory?.CreateClient(HttpLimits.ClientName) ?? new HttpClient();
+            httpClient.Timeout = TimeSpan.FromSeconds(10);
+            if (httpClient.DefaultRequestHeaders.UserAgent.Count == 0)
+                httpClient.DefaultRequestHeaders.TryAddWithoutValidation("User-Agent", WebFluxUserAgent.Default);
             var robotsUrl = $"https://{normalizedDomain}/robots.txt";
 
             var response = await httpClient.GetAsync(robotsUrl, cancellationToken).ConfigureAwait(false);

@@ -4,6 +4,7 @@ using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Options;
 using WebFlux.Core.Interfaces;
 using WebFlux.Core.Models;
 using WebFlux.Services;
@@ -117,11 +118,22 @@ public static class ServiceCollectionExtensions
         services.AddHttpClient();
 
         // WebFlux 전용 HTTP 클라이언트 등록
-        services.AddHttpClient<IHttpClientService, HttpClientService>(client =>
-        {
-            // No client.Timeout and no User-Agent here: HttpClientService applies timeouts per
-            // request and sets the one default identity (WebFluxUserAgent.Default).
-        });
+        // No client.Timeout and no User-Agent here: HttpClientService applies timeouts per
+        // request and sets the one default identity (WebFluxUserAgent.Default).
+        services.AddOptions<WebFluxConfiguration>().Validate(
+            configuration => configuration.Http.MaxResponseBytes >= HttpConfiguration.MinMaxResponseBytes,
+            $"WebFluxConfiguration.Http.MaxResponseBytes must be at least {HttpConfiguration.MinMaxResponseBytes}.");
+        services.AddHttpClient<IHttpClientService, HttpClientService>(HttpLimits.ClientName)
+            .ConfigureHttpClient((provider, client) =>
+                client.MaxResponseContentBufferSize = HttpOptions(provider).MaxResponseBytes)
+            .ConfigurePrimaryHttpMessageHandler((handler, provider) =>
+            {
+                if (HttpOptions(provider).PublicAddressesOnly)
+                    HttpLimits.RequirePublicAddresses(handler);
+            });
+
+        static HttpConfiguration HttpOptions(IServiceProvider provider) =>
+            provider.GetRequiredService<IOptions<WebFluxConfiguration>>().Value.Http;
 
         return services;
     }

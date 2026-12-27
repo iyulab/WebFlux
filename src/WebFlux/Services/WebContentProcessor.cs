@@ -1078,6 +1078,10 @@ public partial class WebContentProcessor : IWebContentProcessor, IContentExtract
                     ? ExtractErrorCodes.DisallowedByRobotsTxt
                     : crawlResult?.TimedOut == true
                     ? ExtractErrorCodes.Timeout
+                    : crawlResult?.BlockedAddress == true
+                    ? ExtractErrorCodes.BlockedAddress
+                    : crawlResult?.ResponseTooLarge == true
+                    ? ExtractErrorCodes.ResponseTooLarge
                     : crawlResult?.StatusCode != null
                         ? ExtractErrorCodes.FromHttpStatusCode(crawlResult.StatusCode)
                         : ExtractErrorCodes.NetworkError;

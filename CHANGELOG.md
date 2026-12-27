@@ -4,6 +4,13 @@ All notable changes to this project will be documented in this file.
 
 ## [Unreleased]
 
+### Added
+- **`WebFluxConfiguration.Http.PublicAddressesOnly` (off by default) keeps requests away from loopback, private, link-local and other reserved addresses.** Turn it on when URLs come from users or from a model. The address is checked when the connection is made, so a DNS name that resolves to an internal address and a redirect to one are refused too: `CrawlResult.BlockedAddress`, `ExtractErrorCodes.BlockedAddress`, not retried. The system proxy is not used and Playwright rendering is refused while it is on.
+
+### Changed
+- **Breaking: a response body over 64 MiB is refused.** It used to be read whole, up to 2 GB. It arrives as `CrawlResult.ResponseTooLarge` / `ExtractErrorCodes.ResponseTooLarge` and is not retried. Migration: set `WebFluxConfiguration.Http.MaxResponseBytes` for larger documents. A robots.txt over the limit disallows the site, as one that cannot be read.
+- `DomainRateLimiter.ConfigureFromRobotsTxtAsync` uses the registered HTTP client: it sends the WebFlux User-Agent and keeps the same limits.
+
 ### Fixed
 - **A `robots.txt` group headed `User-agent: Foo Bar` or `User-agent: Foo/1.0` applies to the crawler `Foo`.** The line was kept whole, so the group was never found and its rules were ignored. `RobotsTxtInfo.Rules` is keyed by the product token.
 

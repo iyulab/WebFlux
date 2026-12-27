@@ -134,7 +134,7 @@ public abstract class BaseCrawler : ICrawler
                 await PublishOutcomeAsync(result, content.Length, cancellationToken);
                 return result;
             }
-            catch (HttpRequestException ex) when (attempt < maxRetries)
+            catch (HttpRequestException ex) when (attempt < maxRetries && !HttpLimits.IsRefusal(ex))
             {
                 lastException = ex;
                 // 지수 백오프: 1초, 2초, 4초, 8초...
@@ -172,7 +172,9 @@ public abstract class BaseCrawler : ICrawler
             DiscoveredLinks = Array.Empty<string>(),
             ErrorMessage = lastException?.Message ?? "Unknown error after retries",
             Exception = lastException,
-            TimedOut = timedOut
+            TimedOut = timedOut,
+            BlockedAddress = HttpLimits.IsBlockedAddress(lastException),
+            ResponseTooLarge = HttpLimits.IsTooLarge(lastException)
         };
 
         UpdateStatistics(errorResult);
@@ -591,6 +593,11 @@ public abstract class BaseCrawler : ICrawler
 
             var content = await response.Content.ReadAsStringAsync(cancellationToken);
             return ParseRobotsTxt(content);
+        }
+        catch (HttpRequestException ex) when (HttpLimits.IsTooLarge(ex))
+        {
+            // There are rules and they were not read. Going on as if there were none would ignore them.
+            return new RobotsTxtInfo { Access = RobotsTxtAccess.Unreachable };
         }
         catch (Exception ex) when (ex is not OperationCanceledException || !cancellationToken.IsCancellationRequested)
         {

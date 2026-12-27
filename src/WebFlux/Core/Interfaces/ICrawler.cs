@@ -164,6 +164,17 @@ public record CrawlResult
     /// </summary>
     public bool TimedOut { get; init; }
 
+    /// <summary>
+    /// True when the host has no public address and <c>WebFluxConfiguration.Http.PublicAddressesOnly</c> is on.
+    /// Nothing was sent to it, and it is not retried.
+    /// </summary>
+    public bool BlockedAddress { get; init; }
+
+    /// <summary>
+    /// True when the response was larger than <c>WebFluxConfiguration.Http.MaxResponseBytes</c>. It is not retried.
+    /// </summary>
+    public bool ResponseTooLarge { get; init; }
+
     /// <summary>오류 메시지 (실패한 경우)</summary>
     public string? ErrorMessage { get; init; }
 

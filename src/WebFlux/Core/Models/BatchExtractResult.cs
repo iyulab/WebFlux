@@ -250,6 +250,15 @@ public static class ExtractErrorCodes
     /// </summary>
     public const string RedirectedToOtherHost = "RedirectedToOtherHost";
 
+    /// <summary>
+    /// The host has no public address and <see cref="HttpConfiguration.PublicAddressesOnly"/> is on. Unlike
+    /// <see cref="Blocked"/>, which is the site's answer, nothing was sent.
+    /// </summary>
+    public const string BlockedAddress = "BlockedAddress";
+
+    /// <summary>The response was larger than <see cref="HttpConfiguration.MaxResponseBytes"/>.</summary>
+    public const string ResponseTooLarge = "ResponseTooLarge";
+
     /// <summary>알 수 없는 오류</summary>
     public const string Unknown = "Unknown";
 

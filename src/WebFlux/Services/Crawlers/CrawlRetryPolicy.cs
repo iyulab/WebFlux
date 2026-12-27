@@ -18,11 +18,13 @@ internal static class CrawlRetryPolicy
 
     /// <summary>
     /// True for a result a second attempt can change: a retryable status, or no response at all
-    /// (a transport error). A robots.txt refusal, a timeout and a cancellation are final.
+    /// (a transport error). A robots.txt refusal, a timeout, a refused address, an oversized response and a
+    /// cancellation are final.
     /// </summary>
     public static bool IsRetryable(CrawlResult result)
     {
-        if (result.IsSuccess || result.DisallowedByRobotsTxt || result.TimedOut) return false;
+        if (result.IsSuccess || result.DisallowedByRobotsTxt || result.TimedOut || result.BlockedAddress || result.ResponseTooLarge)
+            return false;
         if (result.Exception is OperationCanceledException) return false;
         return result.StatusCode == 0 || IsRetryableStatus(result.StatusCode);
     }

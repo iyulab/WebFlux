@@ -1,4 +1,5 @@
 using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Options;
 using Microsoft.Playwright;
 using System.Collections.Concurrent;
 using WebFlux.Core.Interfaces;
@@ -20,6 +21,7 @@ public partial class PlaywrightCrawler : BaseCrawler, IAsyncDisposable
         "--no-sandbox"
     ];
     private readonly ILogger<PlaywrightCrawler> _logger;
+    private readonly bool _publicAddressesOnly;
     private IPlaywright? _playwright;
     private IBrowser? _browser;
     private readonly SemaphoreSlim _browserLock = new(1, 1);
@@ -30,10 +32,12 @@ public partial class PlaywrightCrawler : BaseCrawler, IAsyncDisposable
     public PlaywrightCrawler(
         IHttpClientService httpClientService,
         IEventPublisher eventPublisher,
-        ILogger<PlaywrightCrawler> logger)
+        ILogger<PlaywrightCrawler> logger,
+        IOptions<WebFluxConfiguration>? configuration = null)
         : base(httpClientService, eventPublisher)
     {
         _logger = logger ?? throw new ArgumentNullException(nameof(logger));
+        _publicAddressesOnly = configuration?.Value.Http.PublicAddressesOnly ?? false;
     }
 
     /// <summary>
@@ -47,6 +51,22 @@ public partial class PlaywrightCrawler : BaseCrawler, IAsyncDisposable
         // Playwright reads a timeout of 0 as "no timeout"; the HTTP crawlers cannot. Rejecting it
         // here keeps one meaning for the option across both.
         EnsureValid(options);
+
+        // The browser opens its own connections - the page, its redirects, everything its scripts ask for - so the
+        // promise of PublicAddressesOnly cannot be kept here. Refusing is the answer that keeps it.
+        if (_publicAddressesOnly)
+        {
+            return new CrawlResult
+            {
+                Url = url,
+                FinalUrl = url,
+                IsSuccess = false,
+                BlockedAddress = true,
+                ErrorMessage = "Dynamic rendering is off while WebFluxConfiguration.Http.PublicAddressesOnly is on: "
+                    + "the browser makes its own connections, and where they go cannot be checked.",
+                CrawledAt = DateTimeOffset.UtcNow
+            };
+        }
 
         // Same gate as the HTTP crawler: this override replaces the base fetch entirely.
         if (!await IsAllowedByRobotsAsync(url, options, cancellationToken))

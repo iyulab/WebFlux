@@ -23,6 +23,11 @@ public class WebFluxConfiguration
     public PerformanceConfiguration Performance { get; set; } = new();
 
     /// <summary>
+    /// The limits every HTTP request keeps: where it may connect and how much it may receive.
+    /// </summary>
+    public HttpConfiguration Http { get; set; } = new();
+
+    /// <summary>
     /// AI 증강 설정 (Phase 1)
     /// </summary>
     public AiEnhancementConfiguration AiEnhancement { get; set; } = new();
@@ -121,6 +126,31 @@ public class ChunkingConfiguration
     /// 겹침 크기 (기본값: 50). 청킹 옵션의 <c>ChunkOverlap</c> 이 된다.
     /// </summary>
     public int OverlapSize { get; set; } = 50;
+}
+
+/// <summary>
+/// The limits of the HTTP client WebFlux registers. One value for the application: a connection is shared between
+/// calls, so a limit on where it may go cannot differ from call to call.
+/// </summary>
+public class HttpConfiguration
+{
+    /// <summary>
+    /// Connect to public internet addresses only (default: false). Turn it on when URLs come from users or from a model:
+    /// loopback, private, link-local (cloud metadata) and other reserved addresses are then refused at the moment of the
+    /// connection, so a DNS name that resolves to one and a redirect to one are refused too. The system proxy is not used,
+    /// because behind a proxy the address is not known. Dynamic rendering is refused altogether: the browser makes its
+    /// own connections. A refusal arrives as <c>CrawlResult.BlockedAddress</c> / <c>ExtractErrorCodes.BlockedAddress</c>.
+    /// </summary>
+    public bool PublicAddressesOnly { get; set; }
+
+    /// <summary>
+    /// The largest response body accepted, in bytes (default: 64 MiB, at least <see cref="MinMaxResponseBytes"/>). A larger
+    /// one is not read to the end; it arrives as <c>CrawlResult.ResponseTooLarge</c> / <c>ExtractErrorCodes.ResponseTooLarge</c>.
+    /// </summary>
+    public int MaxResponseBytes { get; set; } = 64 * 1024 * 1024;
+
+    /// <summary>512 KiB: a crawler has to read at least the first 500 KiB of a robots.txt (RFC 9309, section 2.5).</summary>
+    public const int MinMaxResponseBytes = 512 * 1024;
 }
 
 /// <summary>

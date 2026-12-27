@@ -89,9 +89,18 @@ await foreach (var chunk in processor.ProcessWebsiteAsync("https://example.com",
   `ExtractOptions.CrossHostRedirect = CrossHostRedirectPolicy.Report` a redirect to a different host is not extracted:
   the call throws `WebExtractionException` with `ExtractErrorCodes.RedirectedToOtherHost` and `FinalUrl`, and you decide
   whether to read that host. The default (`Follow`) extracts it.
+- **Where it may connect** — by default anywhere the process can reach, including `localhost`, your private network and a
+  cloud metadata address. **If URLs come from users or from a model, turn on `Http.PublicAddressesOnly`:**
+  `AddWebFlux(config => config.Http.PublicAddressesOnly = true)` or `"WebFlux": { "Http": { "PublicAddressesOnly": true } }`.
+  The address is checked at the moment of the connection, so a DNS name that resolves to an internal address and a redirect
+  to one are refused as well, as `CrawlResult.BlockedAddress` / `ExtractErrorCodes.BlockedAddress`. While it is on, the
+  system proxy is not used and dynamic rendering (Playwright) is refused, because the browser makes its own connections. It
+  covers the client `AddWebFlux` registers; an `IHttpClientService` of your own keeps its own rules.
+- **Response size** — a body over `Http.MaxResponseBytes` (default 64 MiB) is not read to the end; it arrives as
+  `CrawlResult.ResponseTooLarge` / `ExtractErrorCodes.ResponseTooLarge`. A page rendered by Playwright is not measured.
 - **Retries** — `MaxRetries` (on `CrawlOptions` for a crawl, on `ExtractOptions` for a single URL)
   counts attempts once, never nested. Transport errors, 408, 429 and 5xx are retried with backoff;
-  a 404/403/410, a robots.txt refusal and a timeout are final.
+  a 404/403/410, a robots.txt refusal, a timeout, a refused address and an oversized response are final.
 - **Rich metadata** — SEO, Open Graph, Schema.org and Twitter Cards.
   - On the crawl path (`ProcessWebsiteAsync`): `CrawlOptions.UseHtmlMetadata` (default on, no AI) attaches the HTML
     snapshot to `Metadata.HtmlMetadata`; `CrawlOptions.EnableMetadataExtraction` (opt-in) runs the AI extractor with
