@@ -2,17 +2,21 @@
 
 All notable changes to this project will be documented in this file.
 
-## [Unreleased]
+## [0.33.0] - 2026-12-27
 
 ### Added
 - **`WebFluxConfiguration.Http.PublicAddressesOnly` (off by default) keeps requests away from loopback, private, link-local and other reserved addresses.** Turn it on when URLs come from users or from a model. The address is checked when the connection is made, so a DNS name that resolves to an internal address and a redirect to one are refused too: `CrawlResult.BlockedAddress`, `ExtractErrorCodes.BlockedAddress`, not retried. The system proxy is not used and Playwright rendering is refused while it is on.
 
 ### Changed
+- **Breaking (observed output): chunk boundaries change with FluxCurator 0.25.0.** A list or a log without sentence ends is split when it is larger than the maximum chunk size, between lines or words; it could come back as one chunk. An overlap repeats about the overlap size you set, not a whole code block or list. Migration: index pages again if you compare chunks with stored ones.
 - **Breaking: a response body over 64 MiB is refused.** It used to be read whole, up to 2 GB. It arrives as `CrawlResult.ResponseTooLarge` / `ExtractErrorCodes.ResponseTooLarge` and is not retried. Migration: set `WebFluxConfiguration.Http.MaxResponseBytes` for larger documents. A robots.txt over the limit disallows the site, as one that cannot be read.
 - `DomainRateLimiter.ConfigureFromRobotsTxtAsync` uses the registered HTTP client: it sends the WebFlux User-Agent and keeps the same limits.
 
 ### Fixed
 - **A `robots.txt` group headed `User-agent: Foo Bar` or `User-agent: Foo/1.0` applies to the crawler `Foo`.** The line was kept whole, so the group was never found and its rules were ignored. `RobotsTxtInfo.Rules` is keyed by the product token.
+
+### Dependencies
+- Re-pinned sibling package(s) `FluxCurator` 0.22.0 -> 0.25.0, `FluxCurator.Core` 0.22.0 -> 0.25.0.
 
 ## [0.32.1] - 2026-12-22
 
