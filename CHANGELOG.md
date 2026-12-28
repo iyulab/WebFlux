@@ -7,6 +7,10 @@ All notable changes to this project will be documented in this file.
 ### Added
 - **`PublicAddresses.Require` keeps an HTTP client of your own to public addresses**, with the check `Http.PublicAddressesOnly` gives the client WebFlux registers. `PublicAddresses.IsRefusal` says whether a request failed because of it.
 
+### Fixed
+- **A page whose article stands in a box named like a sidebar or a widget, or among many links, is no longer extracted without its article.** A WordPress theme that calls the page's container `penci_sidebar`, and Blogger's `widget Blog`, came back empty or as a cookie notice. The element a page marks as its article (`article`, `itemprop="articleBody"`, `.entry-content`, `.post-body` …) and the boxes around it are now kept whatever their class says; where nothing marks it, the box that holds half or more of the page's text outside links is.
+- **Relative links and images follow the page's `<base href>`.** They were resolved against the page's own address, so on a page that declares a base they pointed nowhere.
+
 ## [0.33.0] - 2026-12-27
 
 ### Added

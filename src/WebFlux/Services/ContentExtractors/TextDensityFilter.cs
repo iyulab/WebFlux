@@ -94,11 +94,16 @@ public partial class TextDensityFilter
         // 블록 레벨 요소에 대해 점수 계산 후 낮은 점수 노드 제거
         var candidates = CollectBlockElements(body);
         var removals = new List<IElement>();
+        var article = ArticleElement.Find(document);
+        var pageProse = ArticleElement.ProseLength(body);
 
         foreach (var element in candidates)
         {
+            if (element.Holds(article))
+                continue;
+
             var score = CalculateScore(element);
-            if (score < 0)
+            if (score < 0 && !HoldsMostOf(element, pageProse))
             {
                 removals.Add(element);
             }
@@ -120,6 +125,15 @@ public partial class TextDensityFilter
 
         return result;
     }
+
+    /// <summary>
+    /// Whether half or more of the page's text outside links is in this element: then it is the page, not a box beside it,
+    /// also when nothing marks it as the article. An index page is links, so its link lists are judged as before.
+    /// </summary>
+    private static bool HoldsMostOf(IElement element, int pageProse) =>
+        pageProse >= MostOfPageMinLength && ArticleElement.ProseLength(element) * 2 >= pageProse;
+
+    private const int MostOfPageMinLength = 400;
 
     /// <summary>
     /// 블록 레벨 요소 수집

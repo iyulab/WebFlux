@@ -143,16 +143,19 @@ public partial class HtmlContentCleaner
         // 보이지 않는 요소 (hidden 속성, display:none, visibility:hidden)
         RemoveHiddenElements(document);
 
+        // The article the page marks: no name-based rule below removes it or a box around it
+        var article = ArticleElement.Find(document);
+
         // 2. OnlyMainContent 시 레이아웃 요소 제거
         if (options.OnlyMainContent)
         {
-            RemoveElements(document, LayoutRemoveSelectors, options.KeepSelectors);
-            RemoveScopedLandmarks(document, options.KeepSelectors);
+            RemoveElements(document, LayoutRemoveSelectors, options.KeepSelectors, article: article);
+            RemoveScopedLandmarks(document, options.KeepSelectors, article);
         }
 
         // 3. 보일러플레이트 제거
-        RemoveElements(document, BoilerplateSelectors, options.KeepSelectors);
-        RemoveAmbiguousBoilerplate(document, options.KeepSelectors);
+        RemoveElements(document, BoilerplateSelectors, options.KeepSelectors, article: article);
+        RemoveAmbiguousBoilerplate(document, options.KeepSelectors, article);
 
         // 4. 추가 사용자 정의 셀렉터 제거 (호출자가 직접 지목한 것이므로 보호하지 않는다)
         if (options.AdditionalRemoveSelectors.Count > 0)
@@ -191,7 +194,7 @@ public partial class HtmlContentCleaner
     /// <summary>
     /// CSS 셀렉터 목록에 해당하는 요소를 제거
     /// </summary>
-    private static void RemoveElements(IDocument document, string[] selectors, IEnumerable<string>? keepSelectors = null, bool protectContent = true)
+    private static void RemoveElements(IDocument document, string[] selectors, IEnumerable<string>? keepSelectors = null, bool protectContent = true, IElement? article = null)
     {
         var keepSet = keepSelectors != null ? new HashSet<string>(keepSelectors) : null;
 
@@ -207,7 +210,7 @@ public partial class HtmlContentCleaner
                         continue;
 
                     // 페이지 자신(body/html)이나 main 을 품은 컨테이너는 어떤 셀렉터도 지울 수 없다
-                    if (protectContent && IsPageOrMainContainer(element))
+                    if (protectContent && (IsPageOrMainContainer(element) || element.Holds(article)))
                         continue;
 
                     element.Remove();
@@ -303,19 +306,19 @@ public partial class HtmlContentCleaner
     /// <summary>
     /// header/footer/aside 중 article·main 안에 있는 것은 본문이므로 남기고, 페이지 수준의 것만 제거한다.
     /// </summary>
-    private static void RemoveScopedLandmarks(IDocument document, IEnumerable<string>? keepSelectors)
+    private static void RemoveScopedLandmarks(IDocument document, IEnumerable<string>? keepSelectors, IElement? article)
     {
         var keepSet = keepSelectors != null ? new HashSet<string>(keepSelectors) : null;
 
-        RemoveWhere(document, PageLandmarkSelectors, keepSet, e => IsInside(e, "article, main"));
-        RemoveWhere(document, AsideSelectors, keepSet, e => IsInside(e, "article"));
+        RemoveWhere(document, PageLandmarkSelectors, keepSet, e => IsInside(e, "article, main") || e.Holds(article));
+        RemoveWhere(document, AsideSelectors, keepSet, e => IsInside(e, "article") || e.Holds(article));
     }
 
     /// <summary>
     /// 이름이 모호한 class/id (cookie · modal · popup · overlay · ad-… · menu · widget). 본문을 담은 컨테이너의 class 에
     /// 우연히 들어 있을 수 있으므로 article/main 밖에서, 페이지 본문의 대부분이 아닌 요소에만 적용한다.
     /// </summary>
-    private static void RemoveAmbiguousBoilerplate(IDocument document, IEnumerable<string>? keepSelectors)
+    private static void RemoveAmbiguousBoilerplate(IDocument document, IEnumerable<string>? keepSelectors, IElement? article)
     {
         var keepSet = keepSelectors != null ? new HashSet<string>(keepSelectors) : null;
         var bodyTextLength = document.Body?.TextContent.Trim().Length ?? 0;
@@ -327,7 +330,7 @@ public partial class HtmlContentCleaner
                 continue;
             if (keepSet != null && ShouldKeep(element, keepSet))
                 continue;
-            if (IsPageOrMainContainer(element) || IsInside(element, "article, main") || element.QuerySelector("article") != null)
+            if (IsPageOrMainContainer(element) || element.Holds(article) || IsInside(element, "article, main") || element.QuerySelector("article") != null)
                 continue;
 
             // 본문 텍스트의 절반 이상을 담은 요소는 배너가 아니라 페이지 자신이다
@@ -455,6 +458,13 @@ public partial class HtmlContentCleaner
     {
         if (!Uri.TryCreate(sourceUrl, UriKind.Absolute, out var baseUri))
             return;
+
+        // A page may say what its relative addresses are relative to
+        if (document.QuerySelector("base[href]")?.GetAttribute("href") is { Length: > 0 } declared
+            && Uri.TryCreate(baseUri, declared.Trim(), out var declaredBase) && (declaredBase.Scheme is "http" or "https"))
+        {
+            baseUri = declaredBase;
+        }
 
         // <a href> 변환
         foreach (var element in document.QuerySelectorAll("a[href]"))

@@ -23,6 +23,59 @@ public class HtmlExtractionContentLossTests
 
     #region content that used to be removed
 
+    private const string Story =
+        "<p>The first paragraph of the story says where it happened and who was there, in one long sentence.</p>" +
+        "<p>The second paragraph of the story says what came of it, and is about as long as the first one was.</p>" +
+        "<p>The last paragraph ends the story.</p>";
+
+    private static string Links(int count) => string.Concat(Enumerable.Range(0, count)
+        .Select(i => $"<li><a href=\"/tag/{i}\">A headline of another story, number {i}</a></li>"));
+
+    [Theory]
+    [InlineData("<div class=\"container penci_sidebar\">", "<article class=\"post hentry\">", "</article>")]
+    [InlineData("<div class=\"sidebar\">", "<div class=\"entry-content\">", "</div>")]
+    [InlineData("<div class=\"widget Blog\" id=\"Blog1\">", "<div class=\"post-body post-content\">", "</div>")]
+    [InlineData("<div class=\"modal-page\">", "<div itemprop=\"articleBody\">", "</div>")]
+    [InlineData("<aside>", "<article>", "</article>")]
+    public async Task ABoxAroundTheArticle_IsNotRemovedForItsNameOrTheLinksInIt(string box, string open, string close)
+    {
+        var end = box.StartsWith("<aside", StringComparison.Ordinal) ? "</aside>" : "</div>";
+        var text = await TextOf("<html><body>" + box + open + Story + close + "<ul>" + Links(60) + "</ul>" + end +
+                                "<div><p>" + string.Concat(Enumerable.Repeat("Words of the page around it. ", 40)) + "</p></div></body></html>");
+
+        text.Should().Contain("The first paragraph of the story").And.Contain("The last paragraph ends the story.");
+    }
+
+    [Theory]
+    [InlineData("<base href=\"https://example.com/\">", "https://example.com/next.html")]
+    [InlineData("<base href=\"/en/\">", "https://example.com/en/next.html")]
+    [InlineData("<base href=\"javascript:x\">", "https://example.com/docs/guide/next.html")]
+    [InlineData("<base target=\"_blank\">", "https://example.com/docs/guide/next.html")]
+    public async Task ARelativeLink_IsReadAgainstTheBaseThePageDeclares(string head, string expected)
+    {
+        var text = await TextOf("<html><head>" + head + "</head><body><article>" + Intro + "<p>Read <a href=\"next.html\">the next part</a> too.</p></article></body></html>");
+
+        text.Should().Contain("(" + expected + ")");
+    }
+
+    [Fact]
+    public async Task TheBoxWithMostOfThePagesText_IsKeptWhenNothingMarksTheArticle()
+    {
+        var text = await TextOf("<html><body><div class=\"header sidebar_right nav-menu\">" + Story + Story + "</div><div class=\"menu-links\"><ul>" +
+                                Links(60) + "</ul></div></body></html>");
+
+        text.Should().Contain("The first paragraph of the story").And.NotContain("A headline of another story");
+    }
+
+    [Fact]
+    public async Task ACommentThatIsAnArticleElement_IsStillRemoved()
+    {
+        var text = await TextOf("<html><body><div class=\"content\">" + Intro + "</div><div class=\"comments\"><article class=\"comment-body\">" +
+                                Story + "</article></div></body></html>");
+
+        text.Should().Contain("Intro paragraph").And.NotContain("The first paragraph of the story");
+    }
+
     [Fact]
     public async Task HeaderInsideArticle_KeepsTheArticleTitleAndByline()
     {
