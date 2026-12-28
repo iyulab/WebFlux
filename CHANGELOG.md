@@ -2,6 +2,11 @@
 
 All notable changes to this project will be documented in this file.
 
+## [Unreleased]
+
+### Added
+- **`PublicAddresses.Require` keeps an HTTP client of your own to public addresses**, with the check `Http.PublicAddressesOnly` gives the client WebFlux registers. `PublicAddresses.IsRefusal` says whether a request failed because of it.
+
 ## [0.33.0] - 2026-12-27
 
 ### Added

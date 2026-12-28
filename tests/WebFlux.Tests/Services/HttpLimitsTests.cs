@@ -75,6 +75,28 @@ public sealed class HttpLimitsTests : IDisposable
         (await act.Should().ThrowAsync<WebExtractionException>()).Which.ErrorCode.Should().Be(ExtractErrorCodes.BlockedAddress);
     }
 
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task AClientOfYourOwn_IsKeptToPublicAddresses(bool require)
+    {
+        _server.Serve("/secret", "internal");
+        using var handler = new SocketsHttpHandler();
+        if (require)
+            PublicAddresses.Require(handler);
+        using var client = new HttpClient(handler);
+        var url = new UriBuilder(_server.Url("/secret")) { Host = "localhost" }.Uri;
+
+        var read = () => client.GetStringAsync(url, TestContext.Current.CancellationToken);
+
+        if (require)
+            PublicAddresses.IsRefusal((await read.Should().ThrowAsync<HttpRequestException>()).Which).Should().BeTrue();
+        else
+            (await read()).Should().Be("internal");
+        _server.Hits("/secret").Should().Be(require ? 0 : 1);
+        PublicAddresses.IsRefusal(new HttpRequestException("refused by the server")).Should().BeFalse();
+    }
+
     [Fact]
     public async Task DynamicRendering_IsRefused_BecauseTheBrowserConnectsByItself()
     {

@@ -96,6 +96,8 @@ await foreach (var chunk in processor.ProcessWebsiteAsync("https://example.com",
   to one are refused as well, as `CrawlResult.BlockedAddress` / `ExtractErrorCodes.BlockedAddress`. While it is on, the
   system proxy is not used and dynamic rendering (Playwright) is refused, because the browser makes its own connections. It
   covers the client `AddWebFlux` registers; an `IHttpClientService` of your own keeps its own rules.
+  For any other `HttpClient`, `PublicAddresses.Require(socketsHttpHandler)` gives its handler the same check, and
+  `PublicAddresses.IsRefusal(exception)` says whether a failed request met it.
 - **Response size** — a body over `Http.MaxResponseBytes` (default 64 MiB) is not read to the end; it arrives as
   `CrawlResult.ResponseTooLarge` / `ExtractErrorCodes.ResponseTooLarge`. A page rendered by Playwright is not measured.
 - **Retries** — `MaxRetries` (on `CrawlOptions` for a crawl, on `ExtractOptions` for a single URL)
