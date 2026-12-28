@@ -334,27 +334,111 @@ Content for section two";
         chunks.Should().NotBeEmpty();
     }
 
-    [Fact]
-    public async Task ChunkAsync_ShouldRecognizeShortTitleLines()
+    [Theory]
+    [InlineData(ChunkOptionsDefault)]
+    [InlineData(1)]
+    public async Task TableRowsAndListItems_AreNotHeadings(int minChunkSize)
     {
-        // Arrange
-        var text = @"Introduction
-This is a longer paragraph that provides context
-Next Section
-More content here";
-
+        var rows = string.Join("\n", Enumerable.Range(1, 12).Select(i => $"| P-{i:00} | {i * 10} bar |"));
+        var items = string.Join("\n", Enumerable.Range(1, 8).Select(i => $"- 점검 항목 {i} 온도와 소음 확인"));
+        var table = $"| 모델 | 압력 |\n| --- | --- |\n{rows}";
         var content = new ExtractedContent
         {
-            MainContent = text,
+            MainContent = $"# 펌프 점검\n\n펌프는 매달 점검한다\n\n{items}\n\n## 압력표\n\n{table}\n\n<hr>\n\n표의 값은 상온 기준이다",
             Url = "https://example.com",
-            Headings = new List<string> { "Introduction", "Next Section" }
+            Headings = ["펌프 점검", "압력표"]
         };
 
-        // Act
-        var chunks = await _strategy.ChunkAsync(content, cancellationToken: TestContext.Current.CancellationToken);
+        var chunks = await _strategy.ChunkAsync(content, new ChunkingOptions { MinChunkSize = minChunkSize }, TestContext.Current.CancellationToken);
 
-        // Assert
-        chunks.Should().NotBeEmpty();
+        chunks.Should().HaveCount(2, "the page has two sections");
+        chunks[0].Content.Should().Contain(items);
+        chunks[1].Content.Should().StartWith("## 압력표").And.Contain(table);
+    }
+
+    private const int ChunkOptionsDefault = 50;
+
+    [Fact]
+    public async Task AHeadingBeforeAParagraphTooLargeByItself_StandsInItsFirstPiece()
+    {
+        var paragraph = string.Join(" ", Enumerable.Range(1, 60).Select(i => $"Sentence {i} explains one part of the plan in detail."));
+        var content = new ExtractedContent
+        {
+            MainContent = "# Title\n## Section\n\n" + paragraph,
+            Url = "https://example.com",
+            Headings = ["Title", "Section"]
+        };
+
+        var chunks = await _strategy.ChunkAsync(content, new ChunkingOptions { MaxChunkSize = 200, ChunkOverlap = 0 }, TestContext.Current.CancellationToken);
+
+        chunks.Should().HaveCountGreaterThan(2);
+        chunks[0].Content.Should().StartWith("# Title").And.Contain("## Section").And.Contain("Sentence 1 ");
+        chunks.Count(c => c.Content.Contains("# Title", StringComparison.Ordinal)).Should().Be(1);
+    }
+
+    [Fact]
+    public async Task AHeadingTooLargeByItself_IsSplit()
+    {
+        var content = new ExtractedContent
+        {
+            MainContent = "# " + string.Join(" ", Enumerable.Repeat("This heading says one thing.", 100)),
+            Url = "https://example.com",
+            Headings = ["This heading"]
+        };
+
+        var chunks = await _strategy.ChunkAsync(content, new ChunkingOptions { MaxChunkSize = 200, ChunkOverlap = 0 }, TestContext.Current.CancellationToken);
+
+        chunks.Should().HaveCountGreaterThan(1);
+    }
+
+    [Fact]
+    public async Task APageOfHeadingsOnly_IsCutAtTheMaximum()
+    {
+        var content = new ExtractedContent
+        {
+            MainContent = string.Join("\n", Enumerable.Range(1, 2000).Select(i => $"### Item number {i}")),
+            Url = "https://example.com",
+            Headings = ["Item number 1"]
+        };
+
+        var chunks = await _strategy.ChunkAsync(content, new ChunkingOptions { MaxChunkSize = 200 }, TestContext.Current.CancellationToken);
+
+        chunks.Should().HaveCountGreaterThan(20).And.HaveCountLessThan(400);
+        chunks.Should().AllSatisfy(c => c.Content.Length.Should().BeLessThan(2000));
+    }
+
+    [Fact]
+    public async Task ASmallSection_IsJoinedWithItsNeighbour_WithinTheMaximum()
+    {
+        var body = string.Join(" ", Enumerable.Repeat("word", 90));
+        var content = new ExtractedContent
+        {
+            MainContent = $"# Title\n## Short\nTwo words.\n## Long\n{body}\n## Longer\n{body}\n## End\nThe end.",
+            Url = "https://example.com",
+            Headings = ["Title", "Short", "Long", "Longer", "End"]
+        };
+
+        var chunks = await _strategy.ChunkAsync(content, new ChunkingOptions { MinChunkSize = 50, MaxChunkSize = 160 }, TestContext.Current.CancellationToken);
+
+        chunks.Select(c => c.Content.Split('\n').Count(l => l.StartsWith('#'))).Should().Equal(3, 2);
+        chunks[0].Content.Should().StartWith("# Title").And.Contain("Two words.").And.Contain("## Long");
+        chunks[1].Content.Should().StartWith("## Longer").And.EndWith("The end.");
+    }
+
+    [Fact]
+    public async Task AHeadingWithoutText_GoesWithTheSectionAfterIt_EvenWhenThatIsSplit()
+    {
+        var content = new ExtractedContent
+        {
+            MainContent = "# Title\n## Section\n" + string.Join("\n\n", Enumerable.Range(1, 30).Select(i => $"Paragraph {i} explains one part of the plan in detail.")),
+            Url = "https://example.com",
+            Headings = ["Title", "Section"]
+        };
+
+        var chunks = await _strategy.ChunkAsync(content, new ChunkingOptions { MinChunkSize = 1, MaxChunkSize = 120, ChunkOverlap = 0 }, TestContext.Current.CancellationToken);
+
+        chunks.Should().HaveCountGreaterThan(1);
+        chunks[0].Content.Should().StartWith("# Title").And.Contain("## Section").And.Contain("Paragraph 1 ");
     }
 
     #endregion
@@ -580,7 +664,7 @@ Content 3";
             Headings = ["First", "Second", "Third"]
         };
 
-        var chunks = await _strategy.ChunkAsync(content, cancellationToken: TestContext.Current.CancellationToken);
+        var chunks = await _strategy.ChunkAsync(content, new ChunkingOptions { MinChunkSize = 1 }, TestContext.Current.CancellationToken);
 
         chunks.Should().HaveCount(3, "each heading opens a section regardless of how short it is");
         chunks[0].Content.Should().Contain("Alpha");

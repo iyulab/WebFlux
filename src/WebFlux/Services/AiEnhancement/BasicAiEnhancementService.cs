@@ -1,3 +1,4 @@
+using System.Text;
 using ITextCompletionService = Flux.Abstractions.ITextCompletionService;
 using System.Text.Json;
 using System.Text.RegularExpressions;
@@ -16,6 +17,12 @@ public partial class BasicAiEnhancementService : IAiEnhancementService
 {
     private readonly ITextCompletionService _llm;
     private readonly ILogger<BasicAiEnhancementService> _logger;
+
+    /// <summary>
+    /// The most characters of a content sent to the model in one request. A summary and the metadata are made from the first
+    /// this many; a longer rewrite is done part by part.
+    /// </summary>
+    public const int MaxInputCharacters = 6000;
 
     public BasicAiEnhancementService(
         ITextCompletionService llm,
@@ -65,22 +72,109 @@ public partial class BasicAiEnhancementService : IAiEnhancementService
 
         LogRewritingContent(_logger, content.Length, options.TargetAudience);
 
-        var prompt = BuildRewritePrompt(content, options);
+        // The rewrite stands in for the content, so all of it is rewritten: a long one part by part.
+        var whole = new StringBuilder();
+        foreach (var (part, separator) in SplitForRewrite(content, MaxInputCharacters))
+            whole.Append(separator).Append((await RewritePartAsync(part, options, cancellationToken)).Trim());
 
+        var rewritten = whole.ToString();
+
+        LogContentRewritten(_logger, rewritten.Length);
+
+        return rewritten;
+    }
+
+    private Task<string> RewritePartAsync(string part, RewriteOptions options, CancellationToken cancellationToken)
+    {
         var completionOptions = new TextCompletionOptions
         {
-            MaxTokens = Math.Max(content.Length * 2, 4000), // 충분한 토큰
+            MaxTokens = Math.Max(part.Length * 2, 4000), // 충분한 토큰
             Temperature = 0.5f, // 창의성과 일관성의 균형
             SystemPrompt = "You improve text clarity and readability while preserving meaning and factual accuracy.",
             // A rewrite replaces the content: a cut-off one must not be returned in its place.
             ThrowOnTruncation = true,
         };
 
-        var rewritten = await _llm.CompleteAsync(prompt, completionOptions, cancellationToken);
+        return _llm.CompleteAsync(BuildRewritePrompt(part, options), completionOptions, cancellationToken);
+    }
 
-        LogContentRewritten(_logger, rewritten.Length);
+    /// <summary>
+    /// Cuts <paramref name="content"/> into parts of at most <paramref name="maxLength"/> characters, each with the whitespace
+    /// that stood before it: between paragraphs, else between lines, never inside a code block that fits in a part. Only a line
+    /// longer than a part is cut inside, at the end of a sentence or between words.
+    /// </summary>
+    internal static IReadOnlyList<(string Text, string Separator)> SplitForRewrite(string content, int maxLength)
+    {
+        if (content.Length <= maxLength)
+            return [(content, string.Empty)];
 
-        return rewritten.Trim();
+        var lines = content.Split('\n');
+        var blocks = MarkdownCodeFences.BlockNumbers(lines);
+        var parts = new List<(string Text, string Separator)>();
+        var start = 0;          // where the part being filled starts in the content
+        var paragraphEnd = 0;   // the last paragraph and line boundaries outside code after the start
+        var lineEnd = 0;
+        var position = 0;
+        var partEnd = 0;        // where the text of the last part ends
+
+        void CutAt(int end)
+        {
+            var (from, to) = (start, end);
+            while (from < to && content[from] is ('\r' or '\n'))
+                from++;
+            while (to > from && char.IsWhiteSpace(content[to - 1]))
+                to--;
+            if (to > from)
+            {
+                var before = content[partEnd..from];
+                parts.Add((content[from..to], parts.Count > 0 && string.IsNullOrWhiteSpace(before) ? before : string.Empty));
+                partEnd = to;
+            }
+
+            start = end;
+        }
+
+        for (var i = 0; i < lines.Length; i++)
+        {
+            var next = Math.Min(position + lines[i].Length + 1, content.Length);
+            while (next - start > maxLength)
+            {
+                if (paragraphEnd > start)
+                    CutAt(paragraphEnd);
+                else if (lineEnd > start)
+                    CutAt(lineEnd);
+                else if (position > start)
+                    CutAt(position);
+                else
+                    CutAt(start + CutInLine(content.AsSpan(start, maxLength)));
+            }
+
+            position = next;
+            if (blocks[i] == 0 || i + 1 >= lines.Length || blocks[i + 1] != blocks[i])
+            {
+                lineEnd = position;
+                if (blocks[i] == 0 && string.IsNullOrWhiteSpace(lines[i]))
+                    paragraphEnd = position;
+            }
+        }
+
+        CutAt(content.Length);
+        return parts;
+    }
+
+    // In the second half of the span: after the last sentence, else after the last space, else at its end.
+    private static int CutInLine(ReadOnlySpan<char> span)
+    {
+        var word = 0;
+        for (var i = span.Length - 1; i > span.Length / 2; i--)
+        {
+            if (span[i - 1] is '。' or '！' or '？' || (char.IsWhiteSpace(span[i]) && span[i - 1] is ('.' or '!' or '?')))
+                return i;
+            if (word == 0 && char.IsWhiteSpace(span[i]))
+                word = i;
+        }
+
+        return word > 0 ? word : char.IsHighSurrogate(span[^1]) ? span.Length - 1 : span.Length;
     }
 
     /// <summary>
@@ -177,6 +271,7 @@ public partial class BasicAiEnhancementService : IAiEnhancementService
             OriginalContent = content,
             Summary = summary,
             RewrittenContent = rewritten,
+            AnalyzedCharacters = Math.Min(content.Length, MaxInputCharacters),
             Metadata = metadata ?? new EnrichedMetadata(),
             ProcessedAt = DateTimeOffset.UtcNow,
             ProcessingTimeMs = processingTime
@@ -261,7 +356,7 @@ public partial class BasicAiEnhancementService : IAiEnhancementService
         return $@"{string.Join(" ", instructions)}
 
 Content:
-{TruncateContent(content, 6000)}
+{TruncateContent(content, MaxInputCharacters)}
 
 Summary:";
     }
@@ -297,7 +392,7 @@ Summary:";
         return $@"{string.Join(" ", instructions)}
 
 Original Content:
-{TruncateContent(content, 6000)}
+{content}
 
 Rewritten Content:";
     }
@@ -339,7 +434,7 @@ Rewritten Content:";
 }}
 
 Content:
-{TruncateContent(content, 6000)}
+{TruncateContent(content, MaxInputCharacters)}
 
 Metadata JSON:";
     }

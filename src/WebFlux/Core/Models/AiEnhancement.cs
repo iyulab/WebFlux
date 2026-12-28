@@ -20,6 +20,12 @@ public class EnhancedContent
     public string? RewrittenContent { get; init; }
 
     /// <summary>
+    /// 요약과 메타데이터가 근거로 삼은 원문 앞부분의 글자 수. 원문 길이보다 작으면 그 뒤는 읽지 않았다. 재작성은 원문 전체를 다룬다.
+    /// 서비스가 알리지 않으면 null.
+    /// </summary>
+    public int? AnalyzedCharacters { get; init; }
+
+    /// <summary>
     /// 풍부한 메타데이터 (HTML + AI 융합)
     /// 웹 메타데이터, AI 추출 메타데이터, 사용자 검증을 모두 포함
     /// </summary>

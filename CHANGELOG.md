@@ -2,6 +2,21 @@
 
 All notable changes to this project will be documented in this file.
 
+## [Unreleased]
+
+### Added
+- `EnhancedContent.AnalyzedCharacters` says how many characters of the content the summary and the metadata were made from: the first 6,000 (`BasicAiEnhancementService.MaxInputCharacters`).
+
+### Changed
+- **Breaking (observed output): the `Smart` strategy, which `Auto` picks for pages with headings, no longer makes a chunk of every short line.** Any line under 100 characters without a full stop was read as a heading, so each table row and list item became a chunk of its own, without the table's header. A heading is a Markdown `#` to `######` or an HTML `h1` to `h6`. A section under `MinChunkSize` is joined with its neighbour, and a heading without text goes with the section after it. Migration: index pages again; set `MinChunkSize = 1` for one chunk per section however short.
+
+### Fixed
+- **Breaking (observed output): `Smart` splits a section that is one paragraph larger than `MaxChunkSize`.** It came back whole, however large. Migration: index pages again.
+- **A rewrite covers the whole content.** `RewriteAsync` sent the first 6,000 characters to the model and returned their rewrite as if it were all of it; a longer content is now rewritten part by part, so it takes more requests and `EnhancementOptions.TimeoutMs` may need to be longer.
+
+### Dependencies
+- FluxCurator 0.25.0 → 0.26.0.
+
 ## [0.34.0] - 2026-12-28
 
 ### Added

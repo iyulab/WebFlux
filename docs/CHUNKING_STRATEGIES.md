@@ -25,7 +25,7 @@ WebFlux가 제공하는 청킹 전략과 선택 가이드입니다. 이 문서�
 
 ### Smart
 
-HTML/Markdown 헤더를 경계로 삼아 섹션 맥락을 보존합니다. 헤더가 없으면 문단 분할로 동작합니다. 헤더를 청크 앞에 붙일지는 `ChunkingOptions.PreserveHeaders`가 정합니다.
+HTML/Markdown 헤더(`#` ~ `######`, `<h1>` ~ `<h6>`)를 경계로 삼아 섹션 맥락을 보존합니다. 헤더가 없으면 문단 분할로 동작합니다. `MinChunkSize` 보다 작은 섹션은 `MaxChunkSize` 안에서 이웃과 합치고, 본문이 없는 제목은 다음 섹션에 붙입니다. 표는 통째로 두거나, 크면 머리 행을 되풀이하며 행 사이에서 나눕니다. 헤더를 청크 앞에 붙일지는 `ChunkingOptions.PreserveHeaders`가 정합니다.
 
 ### Semantic
 
@@ -57,7 +57,7 @@ Unknown / mixed                 → Auto
 |---|---|---|
 | `Strategy` | `ChunkingStrategyType.Auto` | 전략 선택 |
 | `MaxChunkSize` | 512 | 최대 청크 크기 |
-| `MinChunkSize` | 50 | 최소 청크 크기 |
+| `MinChunkSize` | 50 | 최소 청크 크기(토큰). 더 작은 조각은 이웃과 합친다 |
 | `ChunkOverlap` | 50 | 인접 청크 겹침 |
 | `SemanticThreshold` | 0.5 | Semantic 경계 민감도 — 인접 문장 유사도가 이보다 낮으면 경계. FluxCurator `SemanticSimilarityThreshold` 로 전달된다(0.19.0+, 그 전엔 무시됐다) |
 | `PreserveHeaders` | `true` | 섹션 헤더를 청크 앞에 붙일지 |

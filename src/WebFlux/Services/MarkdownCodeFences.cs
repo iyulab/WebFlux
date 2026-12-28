@@ -14,9 +14,16 @@ internal static class MarkdownCodeFences
     /// <summary>
     /// For each line, whether it belongs to a fenced block - the opening line, the lines in it and the closing line.
     /// </summary>
-    public static bool[] FencedLines(IReadOnlyList<string> lines)
+    public static bool[] FencedLines(IReadOnlyList<string> lines) => [.. BlockNumbers(lines).Select(number => number != 0)];
+
+    /// <summary>
+    /// For each line, the number (from 1) of the fenced block it belongs to, or 0. Two blocks with nothing between them have
+    /// different numbers.
+    /// </summary>
+    public static int[] BlockNumbers(IReadOnlyList<string> lines)
     {
-        var fenced = new bool[lines.Count];
+        var fenced = new int[lines.Count];
+        var block = 0;
         var fenceChar = '\0';
         var fenceLength = 0;
 
@@ -30,12 +37,12 @@ internal static class MarkdownCodeFences
             {
                 if (indent < 4 && TryReadOpening(content, out fenceChar, out fenceLength))
                 {
-                    fenced[i] = true;
+                    fenced[i] = ++block;
                 }
             }
             else
             {
-                fenced[i] = true;
+                fenced[i] = block;
                 if (indent < 4 && IsClosing(content, fenceChar, fenceLength))
                 {
                     fenceChar = '\0';

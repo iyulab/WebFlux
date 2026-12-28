@@ -1,4 +1,6 @@
+using System.Text.RegularExpressions;
 using FluxCurator.Core.Core;
+using FluxCurator.Core.Infrastructure.Languages;
 using WebFlux.Core.Interfaces;
 using WebFlux.Core.Models;
 using CuratorStrategy = FluxCurator.Core.Domain.ChunkingStrategy;
@@ -19,7 +21,7 @@ namespace WebFlux.Services.ChunkingStrategies;
 /// seams", FluxCurator answers "is this too big".
 /// </para>
 /// </summary>
-public class SmartChunkingStrategy : BaseChunkingStrategy
+public partial class SmartChunkingStrategy : BaseChunkingStrategy
 {
     private static readonly string[] ParagraphSplitSeparators = ["\n\n", "\r\n\r\n"];
 
@@ -64,6 +66,8 @@ public class SmartChunkingStrategy : BaseChunkingStrategy
                   .Select(p => p.Trim())
                   .Where(p => !string.IsNullOrWhiteSpace(p))
                   .ToList();
+
+        sections = JoinSmallSections(sections, options ?? new ChunkingOptions(), text);
 
         return await SizeSectionsAsync(sections, options, sourceUrl, cancellationToken).ConfigureAwait(false);
     }
@@ -114,6 +118,67 @@ public class SmartChunkingStrategy : BaseChunkingStrategy
     }
 
     /// <summary>
+    /// Joins a section smaller than <see cref="ChunkingOptions.MinChunkSize"/> with the one after it while the two fit in
+    /// <see cref="ChunkingOptions.MaxChunkSize"/>, and what is left at the end with the one before it. A heading without text
+    /// of its own always goes with the section after it.
+    /// </summary>
+    private static List<string> JoinSmallSections(List<string> sections, ChunkingOptions options, string text)
+    {
+        var profile = Profile(options, text);
+        var result = new List<string>();
+        var joined = new System.Text.StringBuilder();
+        var tokens = 0;
+        var headingOnly = false;
+
+        void Flush()
+        {
+            if (joined.Length > 0)
+                result.Add(joined.ToString());
+            joined.Clear();
+        }
+
+        foreach (var section in sections)
+        {
+            var sectionTokens = profile.EstimateTokenCount(section);
+            var fits = tokens + sectionTokens <= options.MaxChunkSize;
+
+            // A page that is a list of headings is cut like any other text: only a heading or two is kept with a section it
+            // makes too large.
+            var join = joined.Length > 0 && (headingOnly && tokens < options.MaxChunkSize / 2 || tokens < options.MinChunkSize && fits);
+            if (join)
+            {
+                joined.Append("\n\n");
+                tokens += sectionTokens;
+                headingOnly = headingOnly && IsHeadingOnly(section);
+            }
+            else
+            {
+                Flush();
+                tokens = sectionTokens;
+                headingOnly = IsHeadingOnly(section);
+            }
+
+            joined.Append(section);
+        }
+
+        Flush();
+        if (result.Count > 1 && tokens < options.MinChunkSize && profile.EstimateTokenCount(result[^2]) + tokens <= options.MaxChunkSize)
+        {
+            result[^2] += "\n\n" + result[^1];
+            result.RemoveAt(result.Count - 1);
+        }
+
+        return result;
+    }
+
+    private static ILanguageProfile Profile(ChunkingOptions? options, string text) => string.IsNullOrWhiteSpace(options?.Language)
+        ? LanguageProfileRegistry.Instance.DetectProfile(text)
+        : LanguageProfileRegistry.Instance.GetProfile(options.Language);
+
+    private static bool IsHeadingOnly(string section) =>
+        section.Split('\n').All(line => string.IsNullOrWhiteSpace(line) || IsHeading(line));
+
+    /// <summary>
     /// Emits each section as a chunk, handing any section over the declared size to FluxCurator to
     /// be split further. Sections that already fit are passed through whole — which is the point of
     /// detecting seams in the first place.
@@ -141,18 +206,18 @@ public class SmartChunkingStrategy : BaseChunkingStrategy
         {
             cancellationToken.ThrowIfCancellationRequested();
 
-            // "Would this be split?" is asked of the component that owns the units, rather than
-            // re-derived here in whatever unit happened to be convenient.
-            if (chunker.EstimateChunkCount(section, curatorOptions) <= 1)
+            // FluxCurator's own count of tokens. (Its estimate of the number of chunks divides paragraphs, so a section of
+            // one paragraph was one chunk whatever its size.)
+            if (Profile(options, section).EstimateTokenCount(section) <= curatorOptions.MaxChunkSize)
             {
                 chunks.Add(CreateChunk(section, sequenceNumber++, sourceUrl));
                 continue;
             }
 
-            var split = await chunker.ChunkAsync(section, curatorOptions, cancellationToken).ConfigureAwait(false);
+            var split = await SplitAsync(chunker, section, curatorOptions, cancellationToken).ConfigureAwait(false);
             foreach (var piece in split)
             {
-                chunks.Add(CreateChunk(piece.Content, sequenceNumber++, sourceUrl));
+                chunks.Add(CreateChunk(piece, sequenceNumber++, sourceUrl));
             }
         }
 
@@ -160,13 +225,47 @@ public class SmartChunkingStrategy : BaseChunkingStrategy
     }
 
     /// <summary>
-    /// 라인이 헤딩인지 판단
+    /// Splits a section. The chunker leaves the headings alone in a chunk when the paragraph after them is too large by itself:
+    /// the text is then split to leave room for them, and they stand before its first piece.
     /// </summary>
-    private static bool IsHeading(string line)
+    private static async Task<List<string>> SplitAsync(
+        IChunker chunker, string section, FluxCurator.Core.Domain.ChunkOptions options, CancellationToken cancellationToken)
     {
-        var trimmed = line.Trim();
-        return trimmed.StartsWith('#') || // Markdown 헤딩
-               trimmed.StartsWith("<h", StringComparison.Ordinal) || // HTML 헤딩
-               (trimmed.Length > 0 && trimmed.Length < 100 && !trimmed.Contains('.')); // 짧은 제목 라인
+        async Task<List<string>> Pieces(string text) =>
+            [.. (await chunker.ChunkAsync(text, options, cancellationToken).ConfigureAwait(false)).Select(c => c.Content)];
+
+        var pieces = await Pieces(section).ConfigureAwait(false);
+        if (pieces.Count < 2 || !IsHeadingOnly(pieces[0]) || IsHeadingOnly(section))
+            return pieces;
+
+        var lines = section.Split('\n');
+        var textLine = Array.FindIndex(lines, line => !string.IsNullOrWhiteSpace(line) && !IsHeading(line));
+        var heading = string.Join('\n', lines[..textLine]).Trim();
+        var room = options.MaxChunkSize - LanguageProfileRegistry.Instance.DetectProfile(heading).EstimateTokenCount(heading);
+        if (room <= options.MaxChunkSize / 2)
+            return pieces;
+
+        var (target, max, min) = (options.TargetChunkSize, options.MaxChunkSize, options.MinChunkSize);
+        (options.TargetChunkSize, options.MaxChunkSize, options.MinChunkSize) = (Math.Min(target, room), room, Math.Min(min, room - 1));
+        try
+        {
+            pieces = await Pieces(string.Join('\n', lines[textLine..])).ConfigureAwait(false);
+        }
+        finally
+        {
+            (options.TargetChunkSize, options.MaxChunkSize, options.MinChunkSize) = (target, max, min);
+        }
+
+        pieces[0] = heading + "\n\n" + pieces[0];
+        return pieces;
     }
+
+    /// <summary>
+    /// A Markdown heading or an HTML <c>h1</c> to <c>h6</c>. A short line is not one: a table row, a list item or a sentence
+    /// without a full stop is short too, and the extractor writes the headings of a page as Markdown.
+    /// </summary>
+    private static bool IsHeading(string line) => HeadingLine().IsMatch(line);
+
+    [GeneratedRegex(@"^\s{0,3}(#{1,6}(\s|$)|<h[1-6][\s>])", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
+    private static partial Regex HeadingLine();
 }
