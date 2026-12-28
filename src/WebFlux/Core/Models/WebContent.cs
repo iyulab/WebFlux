@@ -107,7 +107,7 @@ public class ExtractedContent
 
     /// <summary>
     /// 보일러플레이트 제거 후 핵심 콘텐츠 Markdown
-    /// TextDensityFilter 적용 후 변환 결과
+    /// TextDensityFilter 적용 후 변환 결과. 본문을 담은 상자가 뚜렷한 페이지는 제목과 본문만 담는다(나머지는 <see cref="RawMarkdown"/>)
     /// </summary>
     public string? FitMarkdown { get; set; }
 

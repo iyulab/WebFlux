@@ -72,7 +72,7 @@ public partial class TextDensityFilter
     }
 
     /// <summary>
-    /// HTML 콘텐츠에서 보일러플레이트를 제거하고 핵심 콘텐츠만 반환
+    /// HTML 콘텐츠에서 보일러플레이트를 제거하고 핵심 콘텐츠만 반환. 본문을 담은 상자 하나가 뚜렷하면 제목과 그 상자만 남긴다.
     /// </summary>
     /// <param name="html">정리된 HTML (HtmlContentCleaner 후)</param>
     /// <param name="cancellationToken">취소 토큰</param>
@@ -119,7 +119,7 @@ public partial class TextDensityFilter
             element.Remove();
         }
 
-        var result = body.InnerHtml;
+        var result = MainTextSelector.Select(document) ?? body.InnerHtml;
 
         if (_logger != null) LogDensityFilterCompleted(_logger, removals.Count);
 

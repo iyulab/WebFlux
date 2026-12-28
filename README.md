@@ -64,7 +64,9 @@ await foreach (var chunk in processor.ProcessWebsiteAsync("https://example.com",
   boilerplate is removed: navigation, page-level headers, footers and sidebars, ads, cookie and modal banners, hidden
   elements and form options. A header, footer or callout (`aside`) *inside* an `article`/`main` is part of the page and
   is kept, as are link lists there; lazy-loaded images are read from `data-src` and friends, and an image without an
-  address becomes its alt text. Markdown input reports its front-matter `title` (or first heading) and its headings.
+  address becomes its alt text. `MainContent` then holds the page's main text with its title, without the teasers and
+  notices around it; a page without one main text (an index, a product list, a thread) is kept whole. `RawMarkdown` is
+  the page before that choice. Markdown input reports its front-matter `title` (or first heading) and its headings.
 - **Web standards** — robots.txt, matched per [RFC 9309](https://www.rfc-editor.org/rfc/rfc9309.html)
   — groups, longest-match with `Allow` winning ties, `*` and `$`. Honoured on every crawl entry
   point and on the extract API; turn it off per call with `CrawlOptions.RespectRobotsTxt` or

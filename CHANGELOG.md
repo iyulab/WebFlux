@@ -7,6 +7,9 @@ All notable changes to this project will be documented in this file.
 ### Added
 - **`PublicAddresses.Require` keeps an HTTP client of your own to public addresses**, with the check `Http.PublicAddressesOnly` gives the client WebFlux registers. `PublicAddresses.IsRefusal` says whether a request failed because of it.
 
+### Changed
+- **Breaking (observed output): `MainContent`, `Text` and `FitMarkdown` hold the page's main text with its title, not everything that is no menu.** Teasers of other articles, site notices and share boxes before and after the article are left out: the element the page marks as its article, or else the box that holds most of its prose, is taken. A page without one main text (an index, a product list, a thread of answers, a page that is mostly a table) is kept as before. Migration: read `RawMarkdown` for the whole page without its navigation, header, footer and ads; index pages again if you compare them with stored ones.
+
 ### Fixed
 - **A page whose article stands in a box named like a sidebar or a widget, or among many links, is no longer extracted without its article.** A WordPress theme that calls the page's container `penci_sidebar`, and Blogger's `widget Blog`, came back empty or as a cookie notice. The element a page marks as its article (`article`, `itemprop="articleBody"`, `.entry-content`, `.post-body` …) and the boxes around it are now kept whatever their class says; where nothing marks it, the box that holds half or more of the page's text outside links is.
 - **Relative links and images follow the page's `<base href>`.** They were resolved against the page's own address, so on a page that declares a base they pointed nowhere.
