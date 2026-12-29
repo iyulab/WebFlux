@@ -2,7 +2,7 @@
 
 All notable changes to this project will be documented in this file.
 
-## [Unreleased]
+## [0.35.0] - 2026-12-29
 
 ### Added
 - `EnhancedContent.AnalyzedCharacters` says how many characters of the content the summary and the metadata were made from: the first 6,000 (`BasicAiEnhancementService.MaxInputCharacters`).
@@ -16,6 +16,7 @@ All notable changes to this project will be documented in this file.
 
 ### Dependencies
 - FluxCurator 0.25.0 → 0.26.0.
+- Re-pinned sibling package(s) `FluxCurator` 0.26.0 -> 0.27.0, `FluxCurator.Core` 0.26.0 -> 0.27.0.
 
 ## [0.34.0] - 2026-12-28
 
