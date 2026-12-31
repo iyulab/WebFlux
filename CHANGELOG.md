@@ -4,6 +4,9 @@ All notable changes to this project will be documented in this file.
 
 ## [Unreleased]
 
+### Changed
+- **Breaking (observed output): chunks are cut at better places (FluxCurator 0.29).** A chunk no longer ends inside a word or right after the number of a list item, and an unpaired quote in a Korean text no longer hides the sentence ends after it. Migration: index pages again to have it.
+
 ### Dependencies
 - Re-pinned `Microsoft.Playwright` 1.65.1 -> 1.66.1, `HtmlAgilityPack` 1.13.1 -> 1.13.2, `AngleSharp` 1.11.0 -> 1.11.4, `Markdig` 1.6.0 -> 1.8.0, `ReverseMarkdown` 6.3.1 -> 6.5.1. `WebFlux.Playwright` needs its own browser build: run `playwright.ps1 install` again.
 - Re-pinned sibling package(s) `FluxCurator` 0.27.0 -> 0.29.0, `FluxCurator.Core` 0.27.0 -> 0.29.0.
