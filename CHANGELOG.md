@@ -2,7 +2,7 @@
 
 All notable changes to this project will be documented in this file.
 
-## [Unreleased]
+## [0.36.0] - 2027-01-01
 
 ### Fixed
 - **Lists and tables inside a table cell are text, not HTML.** A cell with a list or a table kept their tags and attributes in `MainContent` and the chunks: in
@@ -11,7 +11,7 @@ All notable changes to this project will be documented in this file.
 - **A superscript written as a styled `span` is marked** (`class="Sup"` or `superscript`): `10^9^/L`, where it read `109/L`. Index pages with such tables or superscripts again to have both.
 
 ### Changed
-- **Breaking (observed output): chunks are cut at better places (FluxCurator 0.29).** A chunk no longer ends inside a word or right after the number of a list item, and an unpaired quote in a Korean text no longer hides the sentence ends after it. Migration: index pages again to have it.
+- **Breaking (observed output): chunks are cut at better places (FluxCurator 0.29 and 0.30).** A chunk no longer ends inside a word or right after the number of a list item, and an unpaired quote in a Korean text no longer hides the sentence ends after it; an English sentence that ends with a bracket, a quote or `%` ends there. Migration: index pages again to have it.
 
 ### Dependencies
 - Re-pinned `Microsoft.Playwright` 1.65.1 -> 1.66.1, `HtmlAgilityPack` 1.13.1 -> 1.13.2, `AngleSharp` 1.11.0 -> 1.11.4, `Markdig` 1.6.0 -> 1.8.0, `ReverseMarkdown` 6.3.1 -> 6.5.1. `WebFlux.Playwright` needs its own browser build: run `playwright.ps1 install` again.
