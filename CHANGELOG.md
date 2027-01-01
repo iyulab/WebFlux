@@ -4,6 +4,12 @@ All notable changes to this project will be documented in this file.
 
 ## [Unreleased]
 
+### Fixed
+- **Lists and tables inside a table cell are text, not HTML.** A cell with a list or a table kept their tags and attributes in `MainContent` and the chunks: in
+  32 drug labels the median page was 10 % tags and one was 66 %; now none is left and no word is lost. A list is written as lines (`• 10 mg<br>• 20 mg`), a
+  table inside a cell as one line per row (`Adults; 10 mg`), and a table that only positions others is taken apart so that the inner ones are Markdown tables.
+- **A superscript written as a styled `span` is marked** (`class="Sup"` or `superscript`): `10^9^/L`, where it read `109/L`. Index pages with such tables or superscripts again to have both.
+
 ### Changed
 - **Breaking (observed output): chunks are cut at better places (FluxCurator 0.29).** A chunk no longer ends inside a word or right after the number of a list item, and an unpaired quote in a Korean text no longer hides the sentence ends after it. Migration: index pages again to have it.
 

@@ -166,7 +166,7 @@ public partial class HtmlToMarkdownExtractor : IContentExtractor
         if (string.IsNullOrWhiteSpace(html))
             return string.Empty;
 
-        return NormalizeText(_markdownConverter.Convert(html));
+        return NormalizeText(_markdownConverter.Convert(TableCellContent.Flatten(html)));
     }
 
     /// <summary>

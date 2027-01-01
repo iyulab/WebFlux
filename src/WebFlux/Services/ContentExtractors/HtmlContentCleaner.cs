@@ -166,6 +166,7 @@ public partial class HtmlContentCleaner
         // 5. 주소가 없는 링크는 글자만 남기고, 지연 로딩 이미지는 실제 주소를 src 로
         UnwrapAnchorsWithoutTarget(document);
         ResolveLazyImages(document);
+        MarkSuperscripts(document);
 
         // 6. URL 절대 경로 변환
         if (options.ConvertRelativeUrls && !string.IsNullOrEmpty(sourceUrl))
@@ -189,6 +190,25 @@ public partial class HtmlContentCleaner
         if (_logger != null) LogHtmlCleaningCompleted(_logger, html.Length, result.Length);
 
         return result;
+    }
+
+    /// <summary>
+    /// A superscript written as a styled <c>span</c> becomes a <c>sup</c>: without its style "10" and a raised "9" read as 109.
+    /// </summary>
+    private static void MarkSuperscripts(IDocument document)
+    {
+        foreach (var span in document.QuerySelectorAll("span[class]").ToList())
+        {
+            if (!span.ClassList.Any(name => name.Equals("sup", StringComparison.OrdinalIgnoreCase)
+                                            || name.Equals("superscript", StringComparison.OrdinalIgnoreCase))
+                || string.IsNullOrWhiteSpace(span.TextContent) || span.Closest("sup") is not null || span.QuerySelector("sup") is not null)
+                continue;
+
+            var sup = document.CreateElement("sup");
+            while (span.FirstChild is { } child)
+                sup.AppendChild(child);
+            span.Replace(sup);
+        }
     }
 
     /// <summary>
