@@ -2,6 +2,11 @@
 
 All notable changes to this project will be documented in this file.
 
+## [Unreleased]
+
+### Dependencies
+- Re-pinned sibling package(s) `FluxCurator` 0.30.0 -> 0.31.0, `FluxCurator.Core` 0.30.0 -> 0.31.0.
+
 ## [0.36.0] - 2027-01-01
 
 ### Fixed
